@@ -340,5 +340,16 @@
   5.115,
   3.13,
   -160.608
- ]
+ ],
+ "estimes": {
+  "stone": {
+   "x": 2.17,
+   "y": 34.03,
+   "entree": {
+    "x": 3.19,
+    "y": 29.81
+   },
+   "source": "Régles/carte village.png, point 5 (Clairière de la meute), recalé sur 17 repères, écart moyen 7 cm"
+  }
+ }
 }

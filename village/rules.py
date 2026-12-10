@@ -181,8 +181,18 @@ class Rules:
         return False
 
     async def go_stone_hint(self):
-        """La clairière de la pierre s'ouvre entre la chapelle et la cantine (briefing des organisateurs)."""
+        """Va vers la clairière de la meute (point 5 du plan, au nord de la place, entre la chapelle et la cantine).
+        Position estimée d'après le plan si on l'a (`estimes`), sinon le milieu chapelle-cantine."""
         st = self.st
+        est = st.world.estimes.get("stone")
+        if est and self.attempts.get("stone_hint", 0) < 3:
+            self.attempts["stone_hint"] = self.attempts.get("stone_hint", 0) + 1
+            entree = est.get("entree")
+            if entree:      # la clairière est close de haies : on entre par l'ouverture sud
+                await self.b.goto((entree["x"], entree["y"]), stop=1.5, timeout=60)
+            await self.b.goto((est["x"], est["y"]), stop=2.0, timeout=40)
+            await self.b.scan_around(4)
+            return
         chapel, canteen = st.world.nearest("chapel"), st.world.nearest("canteen")
         if chapel and canteen and self.attempts.get("stone_hint", 0) < 3:
             self.attempts["stone_hint"] = self.attempts.get("stone_hint", 0) + 1

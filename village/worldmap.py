@@ -22,6 +22,9 @@ class WorldMap:
     def __init__(self, path=None):
         self.path = Path(path) if path else None
         self.landmarks = {}     # ref -> {"x","y","kind","name"?,"of"?}
+        # Positions estimées d'après le plan des organisateurs (jamais vues) : kind -> {"x","y"}.
+        # Elles guident l'exploration mais ne servent jamais à se localiser.
+        self.estimes = {}
         self.pose = (0.0, 0.0, 0.0)
         self.fixed = False      # la pose vient-elle d'un repère connu (vs estimée à l'aveugle) ?
         self.tentative = False  # pose rechargée du disque : à confirmer par un repère
@@ -34,6 +37,7 @@ class WorldMap:
         if self.path and self.path.exists():
             data = json.loads(self.path.read_text())
             self.landmarks = data["landmarks"]
+            self.estimes = data.get("estimes", {})
             if data.get("pose"):
                 self.pose = tuple(data["pose"])
                 self.tentative = True
@@ -44,6 +48,8 @@ class WorldMap:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             data = {"landmarks": {k: {kk: (round(vv, 3) if isinstance(vv, float) else vv)
                                       for kk, vv in v.items()} for k, v in sorted(self.landmarks.items())}}
+            if self.estimes:
+                data["estimes"] = self.estimes
             if self.fixed:
                 data["pose"] = [round(v, 3) for v in self.pose]
             self.path.write_text(json.dumps(data, ensure_ascii=False, indent=1))
