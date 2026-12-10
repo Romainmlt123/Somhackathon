@@ -587,6 +587,18 @@ class Rules:
         return [v for v in self.st.visible.values() if v["kind"] == "person" and v.get("engaged")
                 and v.get("name") != me and v.get("name") not in self.meute]
 
+    async def look_around(self, best, steps=4):
+        """Tour d'horizon qui s'arrête dès qu'une proie est en vue : la vision ne couvre que ±60°, une proie aperçue
+        pendant la rotation serait sinon perdue au cap final."""
+        if (v := best()):
+            return v
+        for _ in range(steps):
+            await self.b.turn(360 / steps)
+            await self.st.wait_change(0.2)
+            if (v := best()):
+                return v
+        return None
+
     async def find_victim(self):
         """Cherche un habitant engagé : en vue (tour d'horizon), sinon fouille des maisons connues une à une, la nôtre exclue."""
         st, b, w = self.st, self.b, self.st.world
@@ -596,8 +608,7 @@ class Rules:
             return min(t, key=lambda v: (v.get("posture") != "sleeping", v["distance_m"]))["ref"] if t else None
         if (v := best()):
             return v
-        await b.scan_around(4)                      # un regard circulaire : une proie est peut-être là (vue de loup : 16 m)
-        if (v := best()):
+        if (v := await self.look_around(best, 4)):  # un regard circulaire : une proie est peut-être là (vue de loup : 16 m)
             return v
         own = b.home_ref()
         pending = [r for r in w.of_kind("house") if r != own and w.door_of(r) and r not in self.searched]
@@ -619,12 +630,10 @@ class Rules:
                 # porte bloquée (quelqu'un est dans l'embrasure) : une proie visible de dehors s'attaque de dehors
                 if (v := best()):
                     return v
-                await b.scan_around(3)
-                if (v := best()):
+                if (v := await self.look_around(best, 3)):
                     return v
                 continue
-            await b.scan_around(4)
-            if (v := best()):
+            if (v := await self.look_around(best, 4)):
                 return v
             await b.leave(hse)
         return None
