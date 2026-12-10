@@ -99,23 +99,24 @@ class Rules:
         h = self.hour()
         return h >= NIGHT_START or h < NIGHT_END
 
-    async def ask(self, instruction, retries=1):
-        """Question ciblée au modèle (contexte complet + consigne). Renvoie un dict ou None."""
-        llm = self.br.llm
-        if llm.calls >= self.br.max_calls:
+    async def ask(self, instruction, usage="strategie"):
+        """Question ciblée au modèle (contexte complet + consigne). Renvoie un dict ou None.
+
+        `usage` choisit le modèle (Brain.modeles_pour) : « strategie » (votes, choix ambigus, épreuves) va au modèle
+        fort, avec repli sur le modèle courant si sa réponse est illisible ; budget épuisé -> None, et l'appelant
+        garde le choix des règles locales."""
+        if not self.br.modeles_pour(usage):
             return None
-        system = system_prompt(self.name() or "l'habitant", self.br.persona_text, self.st.role)
         user = self.br.context() + "\n\n" + instruction
-        for _ in range(retries + 1):
-            try:
-                raw, usage = await llm.chat(system, user)
-                d = parse_json(raw)
-                self.br.decisions.write(json.dumps({"t": time.time(), "ask": instruction[:300], "raw": raw, "usage": usage,
-                                                    "total_cost": round(llm.cost, 6)}, ensure_ascii=False) + "\n")
-                return d
-            except (OSError, ValueError, KeyError) as e:
-                log.info("ask échec: %r", e)
-        return None
+        d, raw, us, m, err = await self.br.interroger(self.br.system(), user, usage)
+        if d is None:
+            log.info("ask échec: %s", err)
+            return None
+        d.pop("_coupe", None)
+        self.br.decisions.write(json.dumps({"t": time.time(), "ask": instruction[:300], "raw": raw, "usage": us,
+                                            "modele": getattr(m, "model", "?"), "total_cost": round(self.br.cout_total(), 6)},
+                                           ensure_ascii=False) + "\n")
+        return d
 
     def seconds_left(self, rq):
         return (rq["deadline_ms"] - self.st.now_ms()) / 1000

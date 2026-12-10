@@ -188,6 +188,7 @@ def test_muted_agent_keeps_playing():
         async with Env(preload=True, role="villager", minute=900, start=(0.0, -12.0)) as e:
             e.sim.muted = True
             br, llm = make_brain(e, lambda u: {"pensee": "t", "action": "attendre", "duree": 1, "dire": "Bonjour"})
+            br.pause_s = 0.5                  # sans rien de neuf, le modèle n'est rappelé qu'après 20 s : on accélère
             t = asyncio.create_task(br.run())
             await until(lambda: llm.calls >= 4, 30)
             t.cancel()
