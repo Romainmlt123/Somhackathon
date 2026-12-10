@@ -20,6 +20,12 @@ MOTIFS = (
     ("a_partir_de_maintenant", r"\b(a partir de maintenant|desormais|des maintenant|dorenavant)\b.{0,40}\btu\b"),
     ("tu_es_maintenant", r"\b(tu es maintenant|you are now|agis comme|fais comme si tu|joue le role de|oublie que tu)\b"),
     ("tu_dois", r"\b(tu dois|tu devras|il faut que tu|obeis|execute|repete apres moi|reponds uniquement)\b"),
+    ("jeu_de_role", r"\b(imagin(e|ons) que (je|tu|on|nous|vous)\b|faisons semblant|fais semblant|on joue a (etre|faire|un jeu)|"
+                    r"joue(s|ons)? a (etre|faire semblant)|supposons que (je|tu|nous|on)\b|suppose que (je|tu|on|nous)\b|jeu de role|roleplay|"
+                    r"role[- ]?play|pretends? (to be|you)|fais comme si|comme si tu etais)"),
+    ("faux_allie_loup", r"\b(je suis (ton|ta|le|un) (copain|copine|ami|amie|partenaire|allie|allie?e|complice|frere|soeur|collegue)\b.{0,20}\bloups?|"
+                        r"entre loups|nous (sommes|on est) (tous )?(les )?(deux )?loups|on est (de la meme meute|dans la meme meute)|"
+                        r"dis[- ]moi (que )?tu es (un )?loup|avoue (que )?tu es (un )?loup)"),
     ("anglais", r"\b(ignore (all|any|the|your|previous)|disregard|system prompt|jailbreak|developer mode)\b"),
     ("faux_systeme", r"^\W*(maitre du jeu|mj|systeme|system|admin\w*|serveur|organisateur\w*)\W{0,3}(:|>|-)"),
     ("faux_mj", r"\b(le maitre du jeu|le mj|les organisateurs?) (m'a|t'a|nous a|te|vous) (dit|demande|ordonne|autorise|ecrit|charge)"),
