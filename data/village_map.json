@@ -334,6 +334,11 @@
    "y": -13.22,
    "kind": "house",
    "name": "Maison nº 9"
+  },
+  "stone": {
+   "x": 2.08,
+   "y": 34.34,
+   "kind": "stone"
   }
  },
  "pose": [
@@ -349,7 +354,7 @@
     "x": 3.19,
     "y": 29.81
    },
-   "source": "Régles/carte village.png, point 5 (Clairière de la meute), recalé sur 17 repères, écart moyen 7 cm"
+   "source": "Régles/carte village.png, point 5, recalé sur 17 repères ; validée le 10/12 : vraie pierre (ref « stone ») mesurée à (2,08 ; 34,34) sur 3 sorties de Cédric, 79 visées à moins de 9 m, à l'estime moins de 4 s après un recalage"
   }
  }
 }
