@@ -16,6 +16,13 @@ from .geometry import (heading_vec, local_to_world, norm, polar_to_local, pose_f
 
 STATIC_KINDS = {"house", "door", "bed", "bench", "campfire", "board", "stone", "chapel", "canteen"}
 SPEED = {"sneak": 0.83, "walk": 1.81, "run": 3.6}  # m/s, à affiner par mesure (run provisoire)
+# Un repère neuf vu sans repère connu à côté (la pierre et les bancs de la clairière, entourés de haies) est inscrit
+# à l'estime si la pose a été recalée sur au moins 2 repères sûrs depuis moins de FIX_FRAIS_S secondes. Mesuré sur la
+# démo du 10/12 : 1,4 s après le dernier recalage, la pierre est placée à 0,25 m de l'estimation du plan.
+FIX_FRAIS_S = 3.0
+# Bâtiments où l'on entre : demi-largeur le long de la façade et profondeur derrière la porte (m). None : deux fois la
+# distance porte-centre. Maisons : mesurées sur 7 100 impacts ; chapelle et cantine : plan recalé et balayages.
+BATIMENTS = {"house": (2.04, None), "chapel": (3.35, 9.7), "canteen": (4.38, 6.7)}
 
 
 class WorldMap:
@@ -31,6 +38,7 @@ class WorldMap:
         self.heading_known = True   # faux après s'être assis : le serveur tourne l'habitant d'un angle inconnu
         self.pending_turns = 0      # pivots envoyés et pas encore confirmés : les perceptions en cours sont ambiguës
         self.fix_t = 0.0
+        self.fix2_t = 0.0       # dernier recalage sur au moins 2 repères sûrs (pas inscrits à l'estime)
         self.motion = None      # (gait, direction absolue en degrés) du mouvement en cours
         self._t = time.time()
         self.dirty = False
@@ -100,6 +108,7 @@ class WorldMap:
                 bed = min(beds, key=lambda t: t[0])[1]
                 self.pose = (hx, hy, math.degrees(math.atan2(bed["x"] - hx, bed["y"] - hy)))
                 self.fixed, self.tentative, self.heading_known = True, False, True
+                self.fix_t = self.fix2_t = time.time()
                 return True
         self.lose_pose()
         return False
@@ -123,25 +132,39 @@ class WorldMap:
         if not statics:
             return
         known = [o for o in statics if o["ref"] in self.landmarks]
+        # Les repères inscrits à l'estime (« approx ») ne servent à se localiser que faute de repère sûr en vue.
+        sure = [o for o in known if not self.landmarks[o["ref"]].get("approx")]
+        precise = False         # pose de cet instant tirée de repères sûrs : un repère neuf est inscrit sans réserve
         if not self.landmarks:  # première fois : le repère naît ici
             self.pose = (0.0, 0.0, 0.0)
-            self.fixed = True
+            self.fixed = precise = True
+            self.fix2_t = now
+        elif len(sure) >= 2 and self._distinct(sure):
+            self.pose = solve_pose(self._pairs(sure))
+            self.fixed = self.heading_known = precise = True
+            self.fix2_t = now
+            for o in known:                 # vu avec 2 repères sûrs : un repère inscrit à l'estime devient sûr
+                lm = self.landmarks[o["ref"]]
+                if lm.get("approx"):
+                    lm["x"], lm["y"] = local_to_world(polar_to_local(o["bearing_deg"], o["distance_m"]), self.pose)
+                    del lm["approx"]
+                    self.dirty = True
+        elif len(sure) == 1 and (self.fixed or self.tentative) and self.heading_known:
+            precise = self._fix_one(sure[0])
         elif len(known) >= 2 and self._distinct(known):
-            pairs = [((self.landmarks[o["ref"]]["x"], self.landmarks[o["ref"]]["y"]),
-                      polar_to_local(o["bearing_deg"], o["distance_m"])) for o in known]
-            self.pose = solve_pose(pairs)
+            self.pose = solve_pose(self._pairs(known))      # faute de mieux : repères inscrits à l'estime
             self.fixed = self.heading_known = True
         elif len(known) == 1 and (self.fixed or self.tentative) and self.heading_known:
-            o = known[0]
-            lm = self.landmarks[o["ref"]]
-            cand = pose_from_one((lm["x"], lm["y"]), polar_to_local(o["bearing_deg"], o["distance_m"]), self.pose[2])
-            if self.fixed or math.dist(cand[:2], self.pose[:2]) < 2.5:
-                self.pose, self.fixed = cand, True   # cap connu (suivi des pivots) + un repère
-        else:
+            self._fix_one(known[0])
+        elif known or not (self.fixed and self.heading_known):
             return  # pas assez de repères connus : on n'ajoute rien à l'aveugle
         if not self.fixed:
             return
-        self.fix_t = now
+        if known:
+            self.fix_t = now
+        recent = self.heading_known and now - self.fix2_t < FIX_FRAIS_S
+        if not precise and not recent:
+            return  # pose à l'estime trop ancienne (ou tirée de repères approximatifs) : on n'inscrit rien
         for o in statics:
             if o["ref"] not in self.landmarks:
                 x, y = local_to_world(polar_to_local(o["bearing_deg"], o["distance_m"]), self.pose)
@@ -150,8 +173,23 @@ class WorldMap:
                     lm["name"] = o["name"]
                 if o.get("of"):
                     lm["of"] = o["of"]
+                if not precise:
+                    lm["approx"] = True     # à l'estime, depuis le dernier recalage sur 2 repères
                 self.landmarks[o["ref"]] = lm
                 self.dirty = True
+
+    def _pairs(self, obs):
+        return [((self.landmarks[o["ref"]]["x"], self.landmarks[o["ref"]]["y"]),
+                 polar_to_local(o["bearing_deg"], o["distance_m"])) for o in obs]
+
+    def _fix_one(self, o):
+        """Cap connu (suivi des pivots) + un repère. True si la pose est acceptée."""
+        lm = self.landmarks[o["ref"]]
+        cand = pose_from_one((lm["x"], lm["y"]), polar_to_local(o["bearing_deg"], o["distance_m"]), self.pose[2])
+        if self.fixed or math.dist(cand[:2], self.pose[:2]) < 2.5:
+            self.pose, self.fixed = cand, True
+            return True
+        return False
 
     @staticmethod
     def _distinct(obs):
@@ -194,3 +232,20 @@ class WorldMap:
         n = math.hypot(vx, vy) or 1.0
         ux, uy = vx / n, vy / n
         return ((dp[0] + ux * 2.0, dp[1] + uy * 2.0), dp, (dp[0] - ux * 1.5, dp[1] - uy * 1.5))
+
+    def inside_depth(self, ref, pt=None):
+        """Position d'un point (la pose par défaut) dans un bâtiment : (profondeur derrière la porte, écart latéral à
+        la porte, demi-largeur, profondeur du bâtiment), ou None si le bâtiment ou sa porte n'est pas sur la carte.
+        Vaut pour une maison (porte à 1,9 m du centre) comme pour la chapelle (5 m) ou la cantine (3,4 m)."""
+        c, d = self.xy(ref), self.door_of(ref)
+        dp = self.xy(d) if d else None
+        if not c or not dp:
+            return None
+        vx, vy = c[0] - dp[0], c[1] - dp[1]
+        face = math.hypot(vx, vy) or 1.0
+        ux, uy = vx / face, vy / face                       # vers l'intérieur
+        demi, prof = BATIMENTS.get(self.landmarks[ref]["kind"], BATIMENTS["house"])
+        px, py = pt or self.pose[:2]
+        s = (px - dp[0]) * ux + (py - dp[1]) * uy
+        t = (px - dp[0]) * uy - (py - dp[1]) * ux
+        return s, t, demi, prof or 2 * face

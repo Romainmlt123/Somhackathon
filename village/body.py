@@ -219,6 +219,7 @@ class Body:
                 return True
             # trajet : on suit le point le plus lointain atteignable en ligne droite sur le plan A*
             steer_b, dd, final = b, d, True
+            progress = d                    # distance qui doit diminuer : le long du trajet s'il contourne une haie
             tw = self.target_world(target, b, d) if d > 3.0 and self.w.usable and grid.walls else None
             if tw is not None:
                 now = time.time()
@@ -229,6 +230,7 @@ class Body:
                 if wp is not None:
                     steer_b, dd = world_to_polar(wp, self.w.pose)
                     final = math.dist(wp, tw) < 0.6
+                    progress = grid.remaining(self.w.pose[:2], path, wp) + math.dist(path[-1], tw)
             # le but est-il hors du cône de vue ? on pivote (instantané) pour le remettre devant
             if abs(steer_b) > 35:
                 await self.turn(steer_b)
@@ -251,8 +253,8 @@ class Body:
             else:
                 stuck_since = None
             await self.move(gait, a)
-            if last_dist is None or d < last_dist - 0.15:
-                last_dist, no_progress_t = d, time.time()
+            if last_dist is None or progress < last_dist - 0.15 or progress > last_dist + 1.5:
+                last_dist, no_progress_t = progress, time.time()      # plus près, ou nouveau trajet plus long
             elif time.time() - no_progress_t > 6.0:
                 log.info("goto %s: pas de progrès", target)
                 await self.stop()
@@ -291,14 +293,16 @@ class Body:
         return bool(loc and abs(loc[0]) <= tol * 2)
 
     # ------------------------------------------------------------ interactions
-    async def _interact(self, action, ref, reach=REACH, **kw):
-        """S'approche à portée de `ref`, le regarde, puis envoie l'action. Gère out_of_reach."""
+    async def _interact(self, action, ref, reach=REACH, approach=None, **kw):
+        """S'approche à portée de `ref` (à `approach` m du centre, par défaut reach - 0,6), le regarde, puis envoie
+        l'action. Gère out_of_reach en se rapprochant à chaque essai."""
+        approach = reach - 0.6 if approach is None else approach
         for attempt in range(3):
             loc = self.locate(ref)
             if loc is None:
                 return {"ok": False, "code": "unseen"}
-            if loc[1] > reach - 0.3 or ref not in self.st.visible:
-                if not await self.goto(ref, stop=max(0.8, reach - 0.6 - 0.3 * attempt), timeout=30):
+            if loc[1] > max(reach - 0.3, approach + 0.2) or ref not in self.st.visible:
+                if not await self.goto(ref, stop=max(0.8, approach - 0.3 * attempt), timeout=30):
                     if ref not in self.st.visible:
                         return {"ok": False, "code": "unreachable"}
             await self.face(ref)
@@ -332,9 +336,11 @@ class Body:
         return await self._interact("write_board", ref, text=text[:240]) if ref else {"ok": False, "code": "no_board"}
 
     async def transform(self, ref=None):
-        """Loup, entre 22 h et 6 h : va à portée de la pierre et se transforme."""
+        """Loup, entre 22 h et 6 h : va à portée de la pierre et se transforme. La pierre est large (le balayage la
+        touche à 0,9 m de son centre, la démo du 10/12 s'y est heurtée à 1,3 m) : on s'arrête à 1,5 m, puis plus près
+        si le serveur répond out_of_reach."""
         ref = ref or self._nearest_ref("stone")
-        return await self._interact("transform", ref) if ref else {"ok": False, "code": "no_stone"}
+        return await self._interact("transform", ref, approach=1.5) if ref else {"ok": False, "code": "no_stone"}
 
     async def attack(self, ref, close=1.3):
         """Loup transformé : court vers la cible (visible, ≤ 2 m exigés) et attaque ; la proie bouge, on recolle et on réessaie."""
@@ -360,7 +366,10 @@ class Body:
 
     # ------------------------------------------------------------ maisons
     async def enter(self, house, timeout=60.0):
-        """Va à la porte de `house`, la franchit et s'arrête au centre de la pièce. True si dedans."""
+        """Va à la porte de `house` (maison, chapelle, cantine), la franchit et s'arrête un peu après le seuil.
+        True si dedans."""
+        if self.inside(house):
+            return True
         frame = self.w.door_frame(house)
         door = self.w.door_of(house) or f"d-{house}"
         if frame:
@@ -380,14 +389,23 @@ class Body:
         await self.stop()
         return self.inside(house)
 
-    def inside(self, house, margin=1.6):
-        c = self.w.xy(house)
-        if not c or not self.w.fixed:
+    def inside(self, house, margin=0.5):
+        """Dedans : au moins `margin` m derrière la ligne de la porte, et entre les murs. La chapelle (porte à 5 m du
+        centre) et la cantine (3,4 m) sont trop profondes pour l'ancien critère « à moins de 1,6 m du centre » : la
+        démo du 10/12 y était entrée de 1,1 m et se croyait dehors."""
+        if not self.w.fixed:
             return False
-        return math.dist(self.w.pose[:2], c) < margin
+        g = self.w.inside_depth(house)
+        if g is None:                                   # porte inconnue : distance au centre
+            c = self.w.xy(house)
+            return bool(c) and math.dist(self.w.pose[:2], c) < 1.6
+        s, t, demi, prof = g
+        return margin <= s <= prof - 0.2 and abs(t) <= demi - 0.2
 
     async def leave(self, house, timeout=30.0):
         """Ressort par la porte de `house`."""
+        if self.w.fixed and self.w.inside_depth(house) and not self.inside(house, margin=0.0):
+            return True                                 # déjà dehors : surtout ne pas marcher vers la porte
         door = self.w.door_of(house) or f"d-{house}"
         if self.locate(door) is None:
             await self.scan_around()
@@ -428,9 +446,14 @@ class Body:
                 await asyncio.sleep(0.15)
         if len(seen) < 2:
             return False
+        sure = {r: p for r, p in seen.items() if not self.w.landmarks[r].get("approx")}
+        if len(sure) >= 2:                          # les repères inscrits à l'estime seulement faute de mieux
+            seen = sure
         pairs = [((self.w.landmarks[r]["x"], self.w.landmarks[r]["y"]), p) for r, p in seen.items()]
         x, y, th = solve_pose(pairs)
         self.w.pose, self.w.fixed, self.w.heading_known = (x, y, norm(th + total)), True, True
+        if seen is sure:
+            self.w.fix2_t = time.time()
         return True
 
     # ------------------------------------------------------------ exploration
