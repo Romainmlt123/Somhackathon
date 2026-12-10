@@ -5,6 +5,7 @@ une collision réelle est mémorisée 25 s (un corps accroche souvent un angle q
 les cases jamais vues sont franchissables. Repère : celui de la carte (x à droite, y devant, cap horaire).
 """
 import heapq
+import json
 import math
 
 PAS = 0.5            # côté d'une cellule d'obstacles (m)
@@ -35,6 +36,20 @@ class Grid:
         self.dropped = set()   # zones d'exploration inaccessibles
 
     # ---- alimentation
+    def charger(self, path, confiance=4):
+        """Pré-remplit la grille avec les obstacles fixes connus (data/obstacles.json, voir construire_obstacles.py).
+        Confiance 4 : un mur dès le départ, mais trois rayons libres l'effacent si la case était fausse."""
+        try:
+            data = json.loads(open(path, encoding="utf-8").read())
+        except (OSError, ValueError):
+            return 0
+        if data.get("pas") != PAS:
+            return 0
+        for cx, cy in data["cases"]:
+            c = (cx, cy)
+            self._set(c, max(self.cells.get(c, 0), confiance))
+        return len(data["cases"])
+
     def integrate(self, pose, scan):
         """Inscrit un balayage pris depuis `pose` = (x, y, cap)."""
         if not scan:

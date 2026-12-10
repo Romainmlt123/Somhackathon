@@ -58,6 +58,7 @@ async def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S",
                         handlers=[logging.FileHandler(ROOT / "logs" / f"agent-{ts}.log"), logging.StreamHandler()])
     st = GameState(WorldMap(ROOT / "data" / "village_map.json"))
+    logging.info("Obstacles fixes pré-chargés : %d cases", st.grid.charger(ROOT / "data" / "obstacles.json"))
     raw = open(ROOT / "logs" / f"agent-{ts}.raw.jsonl", "w", buffering=1)
     s = Session(a.url or os.environ["GAME_WS_URL"], os.environ["TEAM_TOKEN"], "brain-1", st, log=raw)
     body, llm = Body(s), LLM(a.model)
