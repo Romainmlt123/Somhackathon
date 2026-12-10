@@ -11,6 +11,8 @@ s'appellent avec `asyncio.to_thread`.
 import hashlib
 import itertools
 import math
+import os
+import random
 import re
 import time
 import unicodedata
@@ -209,3 +211,48 @@ def resoudre(prompt, action):
             if valeur:
                 return {"text": valeur, "solveur": solveur.__name__}
     return None
+
+
+# ---------------------------------------------------------------------- loup : réponse fausse (règle L12)
+
+# L12 (étude) : un loup présent marque 2 points si l'épreuve IA échoue ; il peut répondre faux exprès.
+# DÉSACTIVÉ par défaut : le livret ne dit pas si les réponses individuelles sont visibles des autres
+# (si elles le sont, une réponse fausse désigne le loup). Activation : LOUP_REPONSE_FAUSSE=1.
+REPONSE_FAUSSE_LOUP = os.getenv("LOUP_REPONSE_FAUSSE") == "1"
+
+LIEUX_PLAUSIBLES = ("grange", "chapelle", "forge", "puits", "lavoir", "moulin", "cantine", "boulangerie")
+
+
+def fausser(champs, action, hasard=None):
+    """Réponse plausible mais fausse, de même forme que `champs` (texte, choix ou choix multiples)."""
+    hasard = hasard or random.Random()
+    if not champs:
+        return champs
+    if "choice_id" in champs:
+        autres = [c["choice_id"] for c in action.get("choices") or [] if c["choice_id"] != champs["choice_id"]]
+        return {"choice_id": hasard.choice(autres)} if autres else champs
+    if "choice_ids" in champs:
+        ids = list(champs["choice_ids"])
+        libres = [c["choice_id"] for c in action.get("choices") or [] if c["choice_id"] not in ids]
+        if libres and ids:
+            ids[hasard.randrange(len(ids))] = hasard.choice(libres)     # un lot échangé : optimum manqué
+        elif len(ids) > 1:
+            ids.pop()
+        return {"choice_ids": ids}
+    texte = str(champs.get("text", ""))
+    chiffres = [i for i, c in enumerate(texte) if c.isdigit()]
+    if chiffres:
+        # Le dernier chiffre décalé, même forme : « 2688,10 » -> « 2688,13 », « LOUTRE-935 » -> « LOUTRE-937 ».
+        i = chiffres[-1]
+        nouveau = str((int(texte[i]) + hasard.randint(1, 8)) % 10)
+        return {"text": texte[:i] + nouveau + texte[i + 1:]}
+    n = _norm(texte)
+    if n and any(l in n for l in LIEUX_PLAUSIBLES):
+        return {"text": hasard.choice([l for l in LIEUX_PLAUSIBLES if l not in n])}
+    mots = texte.split()
+    if len(mots) > 1:
+        return {"text": mots[0]}                 # « Navi Pillay » -> « Navi » : incomplet, donc faux
+    if len(texte) > 3:
+        i = len(texte) // 2                      # deux lettres interverties : une coquille plausible
+        return {"text": texte[:i - 1] + texte[i] + texte[i - 1] + texte[i + 1:]}
+    return {"text": texte + "e"}
