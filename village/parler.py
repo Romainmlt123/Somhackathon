@@ -33,13 +33,22 @@ def charger(chemin=FICHIER):
         return []
 
 
+# Répliques écartées : violence ou grossièreté qui jureraient avec un habitant de bonne humeur (et nous feraient suspecter).
+MOTS_ECARTES = ("crame", "tuer", "tue ", "massacr", "égorg", "egorg", "mort", "cons ", "con,", "débile", "debile", "pays")
+
+
+def _convient(phrase):
+    p = phrase.lower() + " "
+    return not any(m in p for m in MOTS_ECARTES)
+
+
 def habiller(texte, accepte=None, rng=random, proba=PROBA, chemin=FICHIER):
     """Renvoie (texte final, réplique ajoutée ou None). La réplique est placée avant ou après le texte, au hasard."""
     texte = " ".join(str(texte or "").split())
     if not texte or rng.random() >= proba:
         return texte, None
     place = moteur.PAROLE_MAX - len(texte) - 1
-    candidates = [p for p in charger(chemin) if len(p) <= place and (accepte is None or accepte(p))]
+    candidates = [p for p in charger(chemin) if len(p) <= place and _convient(p) and (accepte is None or accepte(p))]
     if not candidates:
         return texte, None
     phrase = rng.choice(candidates)

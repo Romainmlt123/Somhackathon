@@ -9,6 +9,7 @@ reformuler une réponse quand on est interpellé, et les épreuves que `epreuves
 sait pas calculer.
 """
 
+import json
 import random
 import re
 import time
@@ -45,7 +46,7 @@ PERSONNALITE = (
 # L4 : ce qu'un loup ne dit jamais, parce qu'un villageois ne peut pas le savoir.
 MOTS_INTERDITS_LOUP = (
     "la pierre", "clairiere", "transform", "meute", "chasse", "j'ai tue", "on a tue",
-    "nous avons tue", "mon partenaire", "ma partenaire", "nous les loups", "notre victime",
+    "nous avons tue", "crocs", "pleine lune", "la lune", "hurl", "affame", "j'ai faim", "mon partenaire", "ma partenaire", "nous les loups", "notre victime",
 )
 
 # V5 : une accusation qui cite un de ces marqueurs s'appuie sur un fait.
@@ -65,6 +66,85 @@ LIEUX_DITS = {
     "chapel": "près de la chapelle",
     "canteen": "près de la cantine",
 }
+
+
+# C6 : tournures de réponse quand on nous interpelle. {o} : l'orateur ; {f} : un fait observé (« J'ai vu … »)
+# avec sa première lettre en minuscule ; {F} : le même fait tel quel.
+TOURNURES_AVEC_FAIT = (
+    "{F} Mon village est petit, ma mémoire aussi, mais ça, je m'en souviens.",
+    "{o}, {f} Je note tout, c'est mon seul talent.",
+    "Ce que je sais, {o} : {f} Le reste, je le laisse aux poules.",
+    "Pour te répondre, {o} : {f} Et toi, qu'as-tu vu ? Pas ton reflet dans le puits, hein.",
+    "{F} C'est maigre comme potage, mais c'est du vrai.",
+    "Voilà mon fait, {o}, tout frais du matin : {f} Qu'en penses-tu ?",
+    "{F} Dis-moi ce que tu as vu toi-même, {o}, je promets de ne pas rire. Beaucoup.",
+    "Tu veux du concret, {o} ? {F} Servi sans sauce.",
+    "{F} Données propres, zéro valeur nulle.",
+    "{o}, {f} Ma source est fiable, mon intervalle de confiance aussi.",
+    "SELECT * FROM témoins WHERE vu = vrai : {f} Résultat, une ligne.",
+    "Un fait, {o}, pas une hallucination : {f}",
+    "{F} Corrélation n'est pas causalité : je ne conclus rien, je pose le fait.",
+    "{F} Jeu d'entraînement : ce que mes yeux ont enregistré aujourd'hui.",
+    "Je jure sur ma régression linéaire, {o} : {f}",
+    "{F} Mesure faite à la main, sans biais, enfin je crois.",
+)
+TOURNURES_SANS_FAIT = (
+    "{o}, je n'ai rien vu de précis, et je ne vais pas inventer pour faire joli. Et toi, qu'as-tu vu ?",
+    "Je préfère ne pas inventer, {o}. Mon imagination est pire que mes yeux. Qu'as-tu observé ?",
+    "Pas un fait solide de mon côté, {o}, juste des courants d'air. Tu as mieux à partager ?",
+    "{o}, sans fait je reste muet comme une carpe. Dis-moi ce que tu as vu.",
+    "Je ne vote pas sans fait, {o}, même pour te faire plaisir. Qu'as-tu vu, toi ?",
+    "Mes souvenirs sont au repos, {o}. Les tiens ont l'air plus en forme : qu'as-tu vu ?",
+    "Sans fait, {o}, ce serait une hallucination. Et toi, qu'as-tu vu ?",
+    "{o}, mon jeu de données est vide pour l'instant. Tu as des lignes à ajouter ?",
+    "Résultat de ma requête, {o} : zéro ligne. Qu'as-tu vu de ton côté ?",
+    "Valeur nulle de mon côté, {o}. Un fait de ta part pour compléter ?",
+    "Je refuse de surapprendre sur trois fois rien, {o}. Qu'as-tu vu ?",
+    "Mon intervalle de confiance est encore large, {o}. Qu'as-tu observé, toi ?",
+)
+MEMOIRE_TOURNURES = 3   # on ne reprend pas une tournure parmi les dernières utilisées
+
+# L5 : l'alibi de nuit du loup, banal et identique d'un jour à l'autre.
+ALIBI_NUIT = "Cette nuit, j'étais chez moi, couché. Aucune donnée passionnante, je te l'accorde."
+QUESTION_NUIT = re.compile(r"\b(cette nuit|la nuit derniere|hier soir|cette nuit-la|pendant la nuit|de nuit)\b")
+
+# V6 : un habitant qui compare notre alibi à celui d'un autre ; chaque habitant reçoit pourtant un alibi différent.
+COMPARE_ALIBI = re.compile(r"\balibis?\b.*\b(correction|corrige|corrig|compar|different|pas le meme|ne correspond|"
+                           r"ne colle|incoherent|identique|pareil|hier)")
+# Fins variées des paroles V5, V4, V2 et V6 (la partie factuelle reste fixe).
+FINS_V5 = (
+    "Je ne vote pas sans fait, pas même pour une part de tarte.",
+    "Je ne vote pas sans fait.",
+    "Sans fait, c'est une hallucination, et je ne vote pas sur une hallucination.",
+    "Je ne vote pas sans fait : pas de données, pas de décision.",
+    "Corrélation n'est pas causalité : un fait vaut mieux qu'une intuition.",
+    "Mon intervalle de confiance sur cette accusation est encore large : un fait, s'il te plaît.",
+    "Je ne vote pas sans fait, ma p-value est têtue.",
+)
+FINS_V4 = (
+    "Qui l'a vu aussi ? Dites oui, j'ai besoin de compagnie.",
+    "Qui l'a vu aussi ? Un seul témoin, c'est un échantillon trop petit.",
+    "Qui l'a vu aussi ? Je cherche à recouper, comme une bonne jointure.",
+    "Qui l'a vu aussi ? Pas de panique, je veux juste valider la donnée.",
+    "Qui l'a vu aussi ? Un fait de plus et mon intervalle de confiance se resserre.",
+    "Qui l'a vu aussi ? Je ne vais pas surapprendre sur un seul témoin.",
+)
+FINS_V2 = (
+    "Mon vote ira à {c}, sauf preuve contraire. Faites-moi changer d'avis, j'adore ça.",
+    "Mon vote ira à {c}, sauf preuve contraire. Mon modèle est ouvert à la mise à jour.",
+    "Mon vote ira à {c}, sauf preuve contraire. Un fait de plus et je réentraîne mon avis.",
+    "Mon vote ira à {c}, sauf preuve contraire. Corrélation n'est pas causalité : convainquez-moi.",
+    "Mon vote ira à {c}, sauf preuve contraire. Mon intervalle de confiance est correct, pas parfait.",
+    "Mon vote ira à {c}, sauf preuve contraire. Je reste ouvert à la régression.",
+)
+FINS_V6 = (
+    "Comparer deux alibis, c'est comparer des pommes et des poires.",
+    "Comparer deux alibis, c'est une jointure sur des clés qui n'existent pas.",
+    "Deux jeux de données différents, forcément des écarts : ce n'est pas un aveu.",
+    "Corrélation n'est pas causalité, et des alibis différents ne prouvent rien.",
+)
+DEFENSE_ALIBI = ("{o}, chaque habitant reçoit l'alibi d'un innocent différent : les autres détiennent les autres "
+                 "alibis (livret, « Les fragments de la nuit »). {fin}")
 
 
 def normaliser(texte):
@@ -255,8 +335,11 @@ def marge_vote_s(avec_modele):
 
 # ---------------------------------------------------------------------- parole
 
-def nettoyer(texte, secrets=(), role=None, partenaires=()):
-    """C5, C7, L4 : le texte à dire, ou None s'il ne doit pas partir."""
+def nettoyer(texte, secrets=(), role=None, partenaires=(), victimes_secretes=()):
+    """C5, C7, L4 : le texte à dire, ou None s'il ne doit pas partir.
+
+    `victimes_secretes` (loup) : noms de ceux qu'on a tués et que le maître du jeu n'a pas encore annoncés ;
+    les nommer, c'est avouer."""
     t = " ".join(str(texte or "").split()).strip().strip('"«» ')
     if not t:
         return None
@@ -267,6 +350,8 @@ def nettoyer(texte, secrets=(), role=None, partenaires=()):
         if any(m in n for m in MOTS_INTERDITS_LOUP):
             return None
         if "loup" in n and any(normaliser(p) in n for p in partenaires):
+            return None
+        if any(v and interpelle(t, v) for v in victimes_secretes):   # L5 : pas de victime avant l'annonce
             return None
     if len(t) > PAROLE_MAX:
         t = t[:PAROLE_MAX].rsplit(" ", 1)[0].rstrip(",;:") + "…"
@@ -357,12 +442,17 @@ class Moteur:
         self.memos = []            # notes `memo` du jour (V11)
         self.entendu = []          # (heure, orateur, texte), pour les épreuves de mémoire
         self.chasse_finie = False
+        self.recentes = []         # indices des dernières tournures C6
+        self.victimes_secretes = set()   # loup : tués pas encore annoncés par le maître du jeu
 
     # ---- état
 
     def evenement(self, data):
         """Suit l'épreuve, les notes du matin et la fin de chasse à partir d'un `game_event`."""
         kind = data.get("kind")
+        if kind in ("dawn", "night_death", "vote_closed"):
+            texte = json.dumps(data, ensure_ascii=False)
+            self.victimes_secretes = {v for v in self.victimes_secretes if v not in texte}   # annoncée : plus secrète
         if kind == "challenge_opened" and data.get("objective") and data.get("place"):
             self.epreuve = {"lieu": data["place"], "deadline_ms": data.get("deadline_ms"),
                             "id": data.get("challenge_id")}
@@ -383,6 +473,8 @@ class Moteur:
                 self.memos.append(texte)
         elif kind == "round_started":
             self.deja.clear()
+            self.recentes.clear()
+            self.victimes_secretes.clear()
             self.epreuve = None
             self.memos.clear()
             self.entendu.clear()
@@ -399,6 +491,44 @@ class Moteur:
             return False
         self.deja.add(cle)
         return True
+
+    def a_tue(self, nom):
+        """Loup : on vient de tuer `nom` ; on ne le nomme pas avant l'annonce du maître du jeu."""
+        if nom:
+            self.victimes_secretes.add(nom)
+
+    def _filtrer(self, parole, role, partenaires=()):
+        """Applique `nettoyer` à une parole du moteur : None si elle ne doit pas partir."""
+        texte = nettoyer(parole.texte, self.secrets, role, partenaires or self.g.loups_connus(),
+                         victimes_secretes=self.victimes_secretes)
+        if texte is None:
+            return None
+        parole.texte = texte
+        return parole
+
+    def _fin(self, fins, **kw):
+        """Une fin de phrase pas encore dite dans la manche (sinon la première, la plus courte à retenir)."""
+        libres = [f.format(**kw) for f in fins if ("dit", f.format(**kw)) not in self.deja]
+        texte = random.choice(libres) if libres else fins[0].format(**kw)
+        self.deja.add(("dit", texte))
+        return texte
+
+    def _tournure(self, orateur, fait):
+        """C6 : une tournure variée, jamais deux fois la même phrase dans la manche ni la même tournure de suite."""
+        modeles = TOURNURES_AVEC_FAIT if fait else TOURNURES_SANS_FAIT
+        genre = bool(fait)
+        candidats = []
+        for i, modele in enumerate(modeles):
+            texte = modele.format(o=orateur, F=fait or "", f=(fait[:1].lower() + fait[1:]) if fait else "")
+            if (genre, i) in self.recentes or ("dit", texte) in self.deja:
+                continue
+            candidats.append((i, texte))
+        if not candidats:
+            return None   # tout a déjà été dit : mieux vaut se taire que se répéter
+        i, texte = random.choice(candidats)
+        self.deja.add(("dit", texte))
+        self.recentes = (self.recentes + [(genre, i)])[-MEMOIRE_TOURNURES:]
+        return texte
 
     # ---- réactions à une parole entendue
 
@@ -419,10 +549,22 @@ class Moteur:
             if self._une_fois(("L11", self.g.manche)):
                 return Parole(f"C'est moi la Voyante. {orateur} ment : c'est un loup.", "L11")
         if interpelle(texte, moi):
-            if self._une_fois(("C6", orateur, normaliser(texte)[:60])):
+            n = normaliser(texte)
+            if COMPARE_ALIBI.search(n):          # V6 : comparaison d'alibis
+                if self._une_fois(("V6", jour, orateur)):
+                    return self._filtrer(Parole(DEFENSE_ALIBI.format(o=orateur, fin=self._fin(FINS_V6)), "V6"), role)
+                return None
+            if loup and QUESTION_NUIT.search(n):  # L5 : toujours le même alibi, banal
+                if self._une_fois(("L5", jour, orateur)):
+                    return self._filtrer(Parole(ALIBI_NUIT, "L5"), role)
+                return None
+            if self._une_fois(("C6", orateur, n[:60])):
                 fait = fait_a_dire(self.g, exclure=[moi] + self.g.loups_connus(), sans_nuit=loup)
-                reponse = f"{orateur}, je n'ai rien à cacher. " + (fait[1] if fait else "Et toi, qu'as-tu vu ?")
-                return Parole(reponse, "C6", besoin_modele=True, question=f"{orateur} : {confiance.neutraliser(texte)}")
+                reponse = self._tournure(orateur, fait[1] if fait else None)
+                if not reponse:
+                    return None
+                return self._filtrer(Parole(reponse, "C6", besoin_modele=True,
+                                            question=f"{orateur} : {confiance.neutraliser(texte)}"), role)
             return None
         minute = self.g.minute
         en_conseil = minute is not None and CONSEIL <= minute < VOTE_FIN
@@ -431,8 +573,8 @@ class Moteur:
                     if n["type"] == "Joueur" and n["label"] not in (moi, orateur)]
             cible = accusation_sans_fait(texte, noms)
             if cible and self._une_fois(("V5", jour, orateur)):
-                return Parole(f"{orateur}, sur quel fait accuses-tu {cible} ? Qui l'a vu, à quelle heure ?",
-                              "V5")
+                # On ne nomme pas l'accusé : la question s'adresse à l'accusateur, sans nous associer à l'accusation.
+                return self._filtrer(Parole(f"{orateur}, qu'as-tu vu toi-même ? {self._fin(FINS_V5)}", "V5"), role)
         return None
 
     # ---- prises de parole d'initiative
@@ -458,7 +600,7 @@ class Moteur:
             if any(self.g.accuse_recemment(self.g.id_joueur(p), cid, depuis) for p in partenaires):
                 return None   # L6 : pas la même cible que son partenaire dans la minute
             self.deja.add(("L8", jour))
-            return Parole(phrase, "L8")
+            return self._filtrer(Parole(phrase, "L8"), role)
         fait = fait_a_dire(self.g, exclure=[moi])
         if not fait:
             return None   # V3 : sans fait, on ne soupçonne pas à voix haute
@@ -466,9 +608,9 @@ class Moteur:
         minute = self.g.minute
         if (minute is not None and minute >= VOTE_DEBUT and self.g.proba_loup(self.g.id_joueur(cible)) >= 0.5
                 and self._une_fois(("V2a", jour))):
-            return Parole(f"{phrase} Mon vote ira à {cible}, sauf preuve contraire.", "V2")
+            return Parole(f"{phrase} {self._fin(FINS_V2, c=cible)}", "V2")
         if self._une_fois(("V4", jour)):
-            return Parole(f"{phrase} Qui l'a vu aussi ?", "V4")
+            return Parole(f"{phrase} {self._fin(FINS_V4)}", "V4")
         return None
 
     def a_l_epreuve(self, moi, role):

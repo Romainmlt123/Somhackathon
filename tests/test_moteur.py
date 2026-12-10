@@ -203,6 +203,89 @@ def test_entendre_repond_quand_on_est_interpelle():
     assert p.regle == "C6" and p.besoin_modele
 
 
+def _interpelle(m, texte, orateur="Léa", role="villager", moi="Anne"):
+    return m.entendre({"kind": "speech", "text": texte, "speaker_name": orateur}, moi, role)
+
+
+def test_c6_tournures_variees_sans_la_formule_figee():
+    g = graphe_avec()
+    m = moteur.Moteur(g)
+    dites = []
+    for i in range(5):
+        p = _interpelle(m, f"Anne, question numéro {i} ?")
+        assert p and "rien à cacher" not in p.texte
+        dites.append(p.texte)
+    assert len(set(dites)) == len(dites)                 # jamais deux fois la même phrase
+    assert p.besoin_modele
+
+
+def test_c6_pas_deux_fois_la_meme_tournure_de_suite():
+    g = graphe_avec()
+    m = moteur.Moteur(g)
+    for i in range(10):
+        _interpelle(m, f"Anne, question {i} ?")
+        r = m.recentes
+        assert len(set(r)) == len(r) <= moteur.MEMOIRE_TOURNURES
+
+
+def test_c6_epuisement_puis_silence_et_reinitialisation_a_la_manche():
+    m = moteur.Moteur(graphe_avec())
+    reponses = [_interpelle(m, f"Anne, q{i} ?") for i in range(40)]
+    assert reponses[0] is not None and reponses[-1] is None      # tout dit : on se tait plutôt que se répéter
+    m.evenement({"kind": "round_started"})
+    assert _interpelle(m, "Anne, encore ?") is not None
+
+
+def test_c6_prefere_un_fait_observe():
+    g = graphe_avec()
+    g.indices[g.id_joueur("Basile")] = [{"regle": "vu_pres_cadavre", "lieu": "campfire", "heure": "15:00", "t": 1}]
+    g.noeuds["campfire"] = {"kind": "campfire", "label": "feu", "type": "Lieu"}
+    assert moteur.fait_a_dire(g, exclure=["Anne"])
+    p = _interpelle(moteur.Moteur(g), "Anne, où étais-tu ?")
+    assert "Basile" in p.texte and "rien à cacher" not in p.texte
+
+
+def test_c6_loup_reste_filtre_par_nettoyer():
+    m = moteur.Moteur(graphe_avec(role="werewolf"))
+    p = _interpelle(m, "Anne, où étais-tu ?", role="werewolf")
+    assert p and moteur.nettoyer(p.texte, role="werewolf") == p.texte
+
+
+def test_v5_ne_nomme_pas_l_accuse():
+    g = graphe_avec()
+    p = moteur.Moteur(g).entendre({"kind": "speech", "text": "Basile est louche, c'est un loup.", "speaker_name": "Léa"},
+                                  "Anne", "villager")
+    assert p.regle == "V5" and "Basile" not in p.texte and "qu'as-tu vu toi-même" in p.texte
+    assert "Léa" in p.texte
+
+
+def test_v6_defense_quand_on_compare_les_alibis():
+    m = moteur.Moteur(graphe_avec())
+    p = _interpelle(m, "Anne, ton alibi ne correspond pas à la correction d'hier : LOUP CERTAIN")
+    assert p.regle == "V6" and "alibi d'un innocent différent" in p.texte and len(p.texte) <= moteur.PAROLE_MAX
+    assert _interpelle(m, "Anne, ton alibi ne correspond pas à la correction d'hier") is None   # une fois par jour
+
+
+def test_loup_alibi_de_nuit_stable_d_un_jour_a_l_autre():
+    g = graphe_avec(role="werewolf")
+    m = moteur.Moteur(g)
+    a = _interpelle(m, "Anne, où étais-tu cette nuit ?", role="werewolf")
+    g.jour += 1
+    b = _interpelle(m, "Anne, où étais-tu hier soir ?", role="werewolf")
+    assert a.texte == b.texte == moteur.ALIBI_NUIT and "chez moi" in a.texte
+    assert "couché" in a.texte
+
+
+def test_loup_ne_nomme_pas_une_victime_avant_l_annonce():
+    assert moteur.nettoyer("Pauvre Léa, elle est tombée", role="werewolf", victimes_secretes=["Léa"]) is None
+    assert moteur.nettoyer("Pauvre Léa, elle est tombée", role="villager", victimes_secretes=["Léa"])
+    m = moteur.Moteur(graphe_avec(role="werewolf"))
+    m.a_tue("Léa")
+    assert m._filtrer(moteur.Parole("J'ai vu Léa près du feu.", "L8"), "werewolf") is None
+    m.evenement({"kind": "dawn", "deaths": [{"name": "Léa"}]})     # annoncée : plus secrète
+    assert m._filtrer(moteur.Parole("J'ai vu Léa près du feu.", "L8"), "werewolf")
+
+
 def test_entendre_demande_une_preuve_au_conseil():
     g = graphe_avec()
     m = moteur.Moteur(g)
@@ -478,3 +561,55 @@ if __name__ == "__main__":
         if nom.startswith("test_"):
             fn()
             print("ok", nom)
+
+
+def test_humour_fait_jamais_coupe_et_loup_jamais_trahi():
+    fait = "J'ai vu Bartholomée-Aliénor près de la pierre de la clairière à 15:00."
+    m = moteur.Moteur(graphe_avec())
+    for modele in moteur.TOURNURES_AVEC_FAIT:
+        t = modele.format(o="Bartholomée-Aliénor", F=fait, f=fait[:1].lower() + fait[1:])
+        assert len(t) <= moteur.PAROLE_MAX and fait[1:-1] in t, t
+    toutes = (moteur.TOURNURES_SANS_FAIT + (moteur.ALIBI_NUIT,))
+    for t in toutes + moteur.TOURNURES_AVEC_FAIT:
+        texte = t.format(o="Léa", F="J'ai vu Basile près du feu à 15:00.", f="j'ai vu Basile près du feu à 15:00.", fin="")
+        assert moteur.nettoyer(texte, role="werewolf", partenaires=["Basile"]) == texte, t
+    for mot in ("lune", "crocs", "faim", "meute"):
+        assert mot in " ".join(moteur.MOTS_INTERDITS_LOUP) or mot == "faim"
+    assert moteur.nettoyer("Pleine lune ce soir", role="werewolf") is None
+    assert moteur.nettoyer("Il a des crocs", role="werewolf") is None
+
+
+def _toutes_les_repliques():
+    fins_v2 = tuple(f.format(c="Basile") for f in moteur.FINS_V2)
+    fait = "J'ai vu Basile près du feu à 15:00."
+    textes = [m.format(o="Léa", F=fait, f="j'ai vu Basile près du feu à 15:00.") for m in moteur.TOURNURES_AVEC_FAIT]
+    textes += [m.format(o="Léa") for m in moteur.TOURNURES_SANS_FAIT]
+    textes += [f"Léa, qu'as-tu vu toi-même ? {f}" for f in moteur.FINS_V5]
+    textes += [f"{fait} {f}" for f in moteur.FINS_V4 + fins_v2]
+    textes += [moteur.DEFENSE_ALIBI.format(o="Léa", fin=f) for f in moteur.FINS_V6]
+    textes.append(moteur.ALIBI_NUIT)
+    return textes
+
+
+def test_humour_data_ia_sans_mot_dangereux_et_sans_trahir_le_loup():
+    textes = _toutes_les_repliques()
+    assert any("hallucination" in t for t in textes) and any("intervalle de confiance" in t for t in textes)
+    for t in textes:
+        n = moteur.normaliser(t)
+        assert len(t) <= moteur.PAROLE_MAX, t
+        assert not any(m in n for m in ("token", "jeton", "prompt", "regles figees", "consigne")), t
+        assert moteur.nettoyer(t, role="werewolf", partenaires=["Basile", "Léa"]) == t, t
+
+
+def test_humour_data_ia_environ_la_moitie_des_tournures():
+    marques = ("donnee", "hallucination", "intervalle", "select", "regression", "biais", "entrainement", "jointure",
+               "correlation", "valeur nulle", "requete", "surapprendre", "p-value", "echantillon", "modele")
+    for pool in (moteur.TOURNURES_AVEC_FAIT, moteur.TOURNURES_SANS_FAIT):
+        data = [t for t in pool if any(m in moteur.normaliser(t) for m in marques)]
+        assert 0.3 <= len(data) / len(pool) <= 0.7
+
+
+def test_fins_ne_se_repetent_pas_dans_la_manche():
+    m = moteur.Moteur(graphe_avec())
+    vues = {m._fin(moteur.FINS_V4) for _ in range(len(moteur.FINS_V4))}
+    assert len(vues) == len(moteur.FINS_V4)

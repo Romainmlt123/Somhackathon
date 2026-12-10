@@ -98,3 +98,11 @@ def test_l_agent_ajoute_une_replique_quand_il_parle():
     texte = spoken[0][2]
     assert "Bonjour tout le monde." in texte and len(texte) <= moteur.PAROLE_MAX
     assert texte != "Bonjour tout le monde." and any(r in texte for r in charger())
+
+
+def test_les_repliques_violentes_sont_ecartees(tmp_path):
+    f = tmp_path / "r.md"
+    f.write_text("Décarre tes troupes ou je crame ton pays.\n\nC'est pas faux.\n", encoding="utf-8")
+    for _ in range(20):
+        _, ajout = habiller("Léa était au feu.", chemin=f)
+        assert ajout == "C'est pas faux."
