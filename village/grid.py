@@ -157,20 +157,32 @@ class Grid:
         return path or [goal]
 
     def waypoint(self, pos, path, reach=4.0):
-        """Point du chemin le plus lointain atteignable en ligne droite (≤ reach m)."""
+        """Point du chemin le plus lointain atteignable en ligne droite (≤ reach m). Dans un passage étroit (ouverture
+        de la haie, couloir de 1,2 m), le couloir de 0,4 m de part et d'autre touche les murs : on réessaie plus étroit,
+        sinon on vise le premier point du chemin à plus de 0,6 m (viser la case voisine, parfois derrière soi, faisait
+        pivoter l'habitant d'un demi-tour à l'autre sans avancer)."""
         if not path:
             return None
         if math.dist(pos, path[-1]) < 6 and self.line_free(pos, path[-1]):
             return path[-1]
-        choice = path[0]
-        for p in path:
-            if math.dist(p, pos) > reach:
-                break
-            if self.line_free(pos, p):
-                choice = p
-        if math.dist(choice, pos) < 0.3 and len(path) > 1:
-            choice = path[1]
-        return choice
+        k = min(range(len(path)), key=lambda i: math.dist(path[i], pos))
+        devant = path[k:]                       # le chemin date de la dernière planification : on l'a déjà entamé
+        for width in (0.4, 0.2):
+            choice = None
+            for p in devant:
+                if math.dist(p, pos) > reach:
+                    break
+                if self.line_free(pos, p, width):
+                    choice = p
+            if choice is not None and math.dist(choice, pos) >= 0.6:
+                return choice
+        return next((p for p in devant if math.dist(p, pos) >= 0.6), path[-1])
+
+    @staticmethod
+    def remaining(pos, path, wp):
+        """Longueur du trajet restant : jusqu'au point visé, puis le long du chemin."""
+        i = path.index(wp) if wp in path else 0
+        return math.dist(pos, wp) + sum(math.dist(path[k], path[k + 1]) for k in range(i, len(path) - 1))
 
     # ---- exploration par frontières
     def frontier(self, pos, anchors, radius=48.0):

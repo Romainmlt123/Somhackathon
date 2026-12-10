@@ -161,13 +161,15 @@ class Rules:
             if "council" in st.zones and st.posture == "standing":
                 await self.b.sit()
             return True
-        if st.role == "wolf" and not self.is_night() and st.posture == "standing" and not st.world.of_kind("stone") \
+        if st.role == "wolf" and not self.is_night() and st.posture == "standing" and not self.stone_known() \
                 and self.attempts.get("scout", 0) < 8:
             # Loup : la pierre doit être sur la carte AVANT la nuit (on ne voit qu'à 8-16 m la nuit). On la cherche de jour.
+            # Dès qu'elle est en vue, on s'arrête : la carte l'inscrit à l'estime (WorldMap.observe) si la pose est fraîche.
             self.attempts["scout"] = self.attempts.get("scout", 0) + 1
             log.info("RÉFLEXE loup : je cherche la pierre de jour (essai %d)", self.attempts["scout"])
             await self.go_stone_hint()
-            await self.b.explore(until=lambda: bool(st.world.of_kind("stone")), budget=45)
+            if not self.stone_known():
+                await self.b.explore(until=self.stone_known, budget=45)
             return True
         return False
 
@@ -180,18 +182,29 @@ class Rules:
             return await b.goto(place, stop=2.0, timeout=45, gait="run" if urgent else "walk")
         return False
 
+    def stone_known(self):
+        """La pierre est-elle en vue, ou sur la carte (repère réel, même inscrit à l'estime) ?"""
+        return "stone" in self.st.visible or bool(self.st.world.of_kind("stone"))
+
     async def go_stone_hint(self):
         """Va vers la clairière de la meute (point 5 du plan, au nord de la place, entre la chapelle et la cantine).
-        Position estimée d'après le plan si on l'a (`estimes`), sinon le milieu chapelle-cantine."""
-        st = self.st
-        est = st.world.estimes.get("stone")
-        if est and self.attempts.get("stone_hint", 0) < 3:
+        Vise le vrai repère « stone » de la carte s'il existe, sinon la position estimée d'après le plan (`estimes`),
+        sinon le milieu chapelle-cantine. S'arrête dès que la pierre est en vue (à portée de transformation)."""
+        st, w = self.st, self.st.world
+        est = w.estimes.get("stone")
+        reel = w.nearest("stone") if w.of_kind("stone") and w.usable else None
+        if reel or (est and self.attempts.get("stone_hint", 0) < 3):     # repère réel : toujours (la nuit comprise)
             self.attempts["stone_hint"] = self.attempts.get("stone_hint", 0) + 1
-            entree = est.get("entree")
-            if entree:      # la clairière est close de haies : on entre par l'ouverture sud
-                await self.b.goto((entree["x"], entree["y"]), stop=1.5, timeout=60)
-            await self.b.goto((est["x"], est["y"]), stop=2.0, timeout=40)
-            await self.b.scan_around(4)
+            but = w.xy(reel) if reel else (est["x"], est["y"])
+            entree = (est or {}).get("entree")
+            # la clairière est close de haies : on entre par l'ouverture sud, sauf si on est déjà tout près de la pierre
+            if entree and "stone" not in st.visible and w.usable and w.polar_to(but)[1] > 6.0:
+                await self.b.goto(lambda: "stone" if "stone" in st.visible else (entree["x"], entree["y"]),
+                                  stop=1.5, timeout=60)
+            if "stone" not in st.visible or st.visible["stone"]["distance_m"] > 2.0:
+                await self.b.goto(lambda: "stone" if "stone" in st.visible else but, stop=2.0, timeout=40)
+            if "stone" not in st.visible:
+                await self.b.scan_around(4)
             return
         chapel, canteen = st.world.nearest("chapel"), st.world.nearest("canteen")
         if chapel and canteen and self.attempts.get("stone_hint", 0) < 3:
@@ -450,16 +463,20 @@ class Rules:
             self.wolf_done = True
             return False
         if st.form != "wolf":
-            stone = "stone" if ("stone" in st.visible or "stone" in st.world.landmarks) else None
-            if stone is None:
-                stone = st.world.nearest("stone")
-            if stone is None:
-                await self.go_stone_hint()
-                await b.explore(until=lambda: bool(st.world.of_kind("stone")), budget=30)
-                self.attempts["wolf_stone"] = self.attempts.get("wolf_stone", 0) + 1
-                if self.attempts["wolf_stone"] > 4:
-                    self.wolf_done = True
-                return True
+            if "stone" not in st.visible:
+                # pierre loin ou inconnue : clairière (entrée sud puis pierre), arrêt dès qu'elle est en vue
+                reel = st.world.nearest("stone") if st.world.of_kind("stone") and st.world.usable else None
+                if reel is None or st.world.polar_to(reel)[1] > 6.0:
+                    await self.go_stone_hint()
+                if not self.stone_known():
+                    await b.explore(until=self.stone_known, budget=30)
+                if not self.stone_known():
+                    self.attempts["wolf_stone"] = self.attempts.get("wolf_stone", 0) + 1
+                    if self.attempts["wolf_stone"] > 4:
+                        self.wolf_done = True
+                    return True
+            # la référence visible d'abord : la clairière est close de haies, la carte n'y a parfois aucun repère
+            stone = "stone" if "stone" in st.visible else st.world.nearest("stone")
             r = await b.transform(stone)
             log.info("LOUP transformation -> %s", r.get("ok") or r.get("code"))
             if not r.get("ok"):
