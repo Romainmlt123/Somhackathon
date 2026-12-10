@@ -39,7 +39,7 @@ serveur ◄── client.send ◄── journal.act ◄────────�
 
 ## Observabilité
 
-Chaque lancement écrit `traces/<lancement>.jsonl`, une ligne JSON par événement, ainsi que `traces/<lancement>.graphe.json`. Le dossier `traces/` n'est pas versionné, car il contient les paroles des autres joueurs.
+Chaque lancement écrit `traces/<lancement>.jsonl`, une ligne JSON par événement, ainsi que `traces/<lancement>.graphe.json`. Le dossier `traces/` est versionné pour que toute l'équipe puisse rejouer les parties et en tirer des leçons (`tirer_lecons.py`) ; le journal masque les clés `authorization`, `token` et `api_key`. Avant de pousser de nouvelles traces, vérifiez qu'aucune ne contient `TEAM_TOKEN` : `grep -rlF "$TEAM_TOKEN" traces` doit être vide.
 
 Chaque ligne porte `n`, `t`, `run` et `ev`. Les valeurs de `ev` :
 

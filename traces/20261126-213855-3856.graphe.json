@@ -1,0 +1,74 @@
+{
+ "run_t": 1795725647.0169601,
+ "manche": "r9",
+ "jour": 1,
+ "minute": 1380,
+ "moi": "joueur:Anne",
+ "noeuds": [
+  {
+   "id": "joueur:Anne",
+   "type": "Joueur",
+   "label": "Anne",
+   "moi": true,
+   "vivant": true
+  },
+  {
+   "id": "role:loup",
+   "type": "Role",
+   "label": "loup"
+  },
+  {
+   "id": "lieu:Maison nº 5",
+   "type": "Lieu",
+   "label": "Maison nº 5",
+   "kind": "house"
+  },
+  {
+   "id": "lieu:stone",
+   "type": "Lieu",
+   "label": "stone",
+   "kind": "stone"
+  }
+ ],
+ "aretes": [
+  {
+   "src": "joueur:Anne",
+   "rel": "A_LE_ROLE",
+   "dst": "role:loup",
+   "weight": 1.0,
+   "count": 1,
+   "first_t": 1795725647.015,
+   "manche": "r9",
+   "preuves": [
+    {
+     "n": 3801,
+     "t": 1795725647.015,
+     "regle": "self.role",
+     "jour": 1,
+     "heure": "23:00"
+    }
+   ],
+   "last_t": 1795725647.015
+  },
+  {
+   "src": "joueur:Anne",
+   "rel": "HABITE",
+   "dst": "lieu:Maison nº 5",
+   "weight": 1.0,
+   "count": 1,
+   "first_t": 1795725647.015,
+   "manche": "r9",
+   "preuves": [
+    {
+     "n": 3801,
+     "t": 1795725647.015,
+     "regle": "self.home",
+     "jour": 1,
+     "heure": "23:00"
+    }
+   ],
+   "last_t": 1795725647.015
+  }
+ ],
+ "archives": 0
+}

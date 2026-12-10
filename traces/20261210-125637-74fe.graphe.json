@@ -1,0 +1,727 @@
+{
+ "run_t": 1796903932.298828,
+ "manche": null,
+ "jour": 268,
+ "minute": 787,
+ "moi": "joueur:Endurance Fondament'AI",
+ "noeuds": [
+  {
+   "id": "joueur:Endurance Fondament'AI",
+   "type": "Joueur",
+   "label": "Endurance Fondament'AI",
+   "moi": true,
+   "vivant": true,
+   "capitaine": false
+  },
+  {
+   "id": "lieu:Maison nº 4",
+   "type": "Lieu",
+   "label": "Maison nº 4",
+   "kind": "house"
+  },
+  {
+   "id": "lieu:campfire",
+   "type": "Lieu",
+   "label": "campfire",
+   "kind": "campfire"
+  },
+  {
+   "id": "joueur:Prune Request",
+   "type": "Joueur",
+   "label": "Prune Request",
+   "engaged": false,
+   "posture": "standing"
+  },
+  {
+   "id": "joueur:Dat'Accessibles",
+   "type": "Joueur",
+   "label": "Dat'Accessibles",
+   "engaged": false,
+   "posture": "standing"
+  },
+  {
+   "id": "joueur:Cédric",
+   "type": "Joueur",
+   "label": "Cédric",
+   "engaged": false,
+   "posture": "standing"
+  },
+  {
+   "id": "joueur:Chalam aley kouil**",
+   "type": "Joueur",
+   "label": "Chalam aley kouil**",
+   "engaged": false,
+   "posture": "standing"
+  },
+  {
+   "id": "joueur:IA pas le temps",
+   "type": "Joueur",
+   "label": "IA pas le temps",
+   "engaged": false,
+   "posture": "standing"
+  },
+  {
+   "id": "joueur:Syntax Terror",
+   "type": "Joueur",
+   "label": "Syntax Terror",
+   "engaged": false,
+   "posture": "standing"
+  },
+  {
+   "id": "joueur:Claire",
+   "type": "Joueur",
+   "label": "Claire",
+   "engaged": false,
+   "posture": "sitting"
+  },
+  {
+   "id": "joueur:C'est illégale",
+   "type": "Joueur",
+   "label": "C'est illégale",
+   "engaged": false,
+   "posture": "standing"
+  },
+  {
+   "id": "joueur:Lougaro",
+   "type": "Joueur",
+   "label": "Lougaro",
+   "engaged": false,
+   "posture": "standing"
+  },
+  {
+   "id": "lieu:board",
+   "type": "Lieu",
+   "label": "board",
+   "kind": "board"
+  },
+  {
+   "id": "joueur:Team S-bull",
+   "type": "Joueur",
+   "label": "Team S-bull",
+   "engaged": false,
+   "posture": "standing"
+  },
+  {
+   "id": "lieu:Maison nº 12",
+   "type": "Lieu",
+   "label": "Maison nº 12",
+   "kind": "house"
+  },
+  {
+   "id": "lieu:Maison nº 6",
+   "type": "Lieu",
+   "label": "Maison nº 6",
+   "kind": "house"
+  },
+  {
+   "id": "lieu:Maison nº 5",
+   "type": "Lieu",
+   "label": "Maison nº 5",
+   "kind": "house"
+  },
+  {
+   "id": "lieu:Maison nº 11",
+   "type": "Lieu",
+   "label": "Maison nº 11",
+   "kind": "house"
+  },
+  {
+   "id": "lieu:Maison nº 3",
+   "type": "Lieu",
+   "label": "Maison nº 3",
+   "kind": "house"
+  },
+  {
+   "id": "role:loup",
+   "type": "Role",
+   "label": "loup"
+  },
+  {
+   "id": "lieu:Maison nº 10",
+   "type": "Lieu",
+   "label": "Maison nº 10",
+   "kind": "house"
+  },
+  {
+   "id": "lieu:Maison nº 1",
+   "type": "Lieu",
+   "label": "Maison nº 1",
+   "kind": "house"
+  },
+  {
+   "id": "lieu:Maison nº 7",
+   "type": "Lieu",
+   "label": "Maison nº 7",
+   "kind": "house"
+  }
+ ],
+ "aretes": [
+  {
+   "src": "joueur:Endurance Fondament'AI",
+   "rel": "HABITE",
+   "dst": "lieu:Maison nº 4",
+   "weight": 1.0,
+   "count": 321,
+   "first_t": 1796903797.408,
+   "manche": null,
+   "preuves": [
+    {
+     "n": 811,
+     "t": 1796903923.109,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:45"
+    },
+    {
+     "n": 812,
+     "t": 1796903923.21,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:45"
+    },
+    {
+     "n": 813,
+     "t": 1796903923.31,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:45"
+    },
+    {
+     "n": 814,
+     "t": 1796903923.612,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:45"
+    },
+    {
+     "n": 817,
+     "t": 1796903923.716,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:46"
+    },
+    {
+     "n": 818,
+     "t": 1796903923.814,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:46"
+    },
+    {
+     "n": 819,
+     "t": 1796903923.915,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:46"
+    },
+    {
+     "n": 820,
+     "t": 1796903924.217,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:46"
+    },
+    {
+     "n": 823,
+     "t": 1796903924.317,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:48"
+    },
+    {
+     "n": 824,
+     "t": 1796903924.425,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:48"
+    },
+    {
+     "n": 825,
+     "t": 1796903924.52,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:48"
+    },
+    {
+     "n": 826,
+     "t": 1796903924.823,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:48"
+    },
+    {
+     "n": 829,
+     "t": 1796903924.922,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:49"
+    },
+    {
+     "n": 830,
+     "t": 1796903925.023,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:49"
+    },
+    {
+     "n": 831,
+     "t": 1796903925.425,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:49"
+    },
+    {
+     "n": 835,
+     "t": 1796903925.526,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:51"
+    },
+    {
+     "n": 836,
+     "t": 1796903925.625,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:51"
+    },
+    {
+     "n": 838,
+     "t": 1796903926.029,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:51"
+    },
+    {
+     "n": 841,
+     "t": 1796903926.133,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:52"
+    },
+    {
+     "n": 842,
+     "t": 1796903926.232,
+     "regle": "self.home",
+     "jour": 268,
+     "heure": "12:52"
+    }
+   ],
+   "last_t": 1796903926.232
+  },
+  {
+   "src": "joueur:Prune Request",
+   "rel": "VU_PRES_DE",
+   "dst": "lieu:campfire",
+   "weight": 0.487,
+   "count": 2,
+   "first_t": 1796903807.885,
+   "manche": null,
+   "preuves": [
+    {
+     "n": 14,
+     "t": 1796903807.885,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    },
+    {
+     "n": 66,
+     "t": 1796903809.135,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    }
+   ],
+   "last_t": 1796903809.135,
+   "distance_m": 5.8
+  },
+  {
+   "src": "joueur:Dat'Accessibles",
+   "rel": "VU_PRES_DE",
+   "dst": "lieu:campfire",
+   "weight": 0.487,
+   "count": 2,
+   "first_t": 1796903807.885,
+   "manche": null,
+   "preuves": [
+    {
+     "n": 14,
+     "t": 1796903807.885,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    },
+    {
+     "n": 66,
+     "t": 1796903809.135,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    }
+   ],
+   "last_t": 1796903809.135,
+   "distance_m": 4.8
+  },
+  {
+   "src": "joueur:Cédric",
+   "rel": "VU_PRES_DE",
+   "dst": "lieu:campfire",
+   "weight": 0.632,
+   "count": 3,
+   "first_t": 1796903807.885,
+   "manche": null,
+   "preuves": [
+    {
+     "n": 14,
+     "t": 1796903807.885,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    },
+    {
+     "n": 66,
+     "t": 1796903809.135,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    },
+    {
+     "n": 312,
+     "t": 1796903816.088,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    }
+   ],
+   "last_t": 1796903816.088,
+   "distance_m": 4.8
+  },
+  {
+   "src": "joueur:Chalam aley kouil**",
+   "rel": "VU_PRES_DE",
+   "dst": "lieu:campfire",
+   "weight": 0.487,
+   "count": 2,
+   "first_t": 1796903807.885,
+   "manche": null,
+   "preuves": [
+    {
+     "n": 14,
+     "t": 1796903807.885,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    },
+    {
+     "n": 66,
+     "t": 1796903809.135,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    }
+   ],
+   "last_t": 1796903809.135,
+   "distance_m": 2.5
+  },
+  {
+   "src": "joueur:IA pas le temps",
+   "rel": "VU_PRES_DE",
+   "dst": "lieu:campfire",
+   "weight": 0.487,
+   "count": 2,
+   "first_t": 1796903807.885,
+   "manche": null,
+   "preuves": [
+    {
+     "n": 14,
+     "t": 1796903807.885,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    },
+    {
+     "n": 66,
+     "t": 1796903809.135,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    }
+   ],
+   "last_t": 1796903809.135,
+   "distance_m": 4.8
+  },
+  {
+   "src": "joueur:Syntax Terror",
+   "rel": "VU_PRES_DE",
+   "dst": "lieu:campfire",
+   "weight": 0.487,
+   "count": 2,
+   "first_t": 1796903807.885,
+   "manche": null,
+   "preuves": [
+    {
+     "n": 14,
+     "t": 1796903807.885,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    },
+    {
+     "n": 66,
+     "t": 1796903809.135,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    }
+   ],
+   "last_t": 1796903809.135,
+   "distance_m": 4.8
+  },
+  {
+   "src": "joueur:Claire",
+   "rel": "VU_PRES_DE",
+   "dst": "lieu:campfire",
+   "weight": 0.487,
+   "count": 2,
+   "first_t": 1796903807.885,
+   "manche": null,
+   "preuves": [
+    {
+     "n": 14,
+     "t": 1796903807.885,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    },
+    {
+     "n": 66,
+     "t": 1796903809.135,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    }
+   ],
+   "last_t": 1796903809.135,
+   "distance_m": 3.4
+  },
+  {
+   "src": "joueur:C'est illégale",
+   "rel": "VU_PRES_DE",
+   "dst": "lieu:campfire",
+   "weight": 0.632,
+   "count": 3,
+   "first_t": 1796903807.885,
+   "manche": null,
+   "preuves": [
+    {
+     "n": 14,
+     "t": 1796903807.885,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    },
+    {
+     "n": 66,
+     "t": 1796903809.135,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    },
+    {
+     "n": 419,
+     "t": 1796903832.914,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "09:08"
+    }
+   ],
+   "last_t": 1796903832.914,
+   "distance_m": 6.2
+  },
+  {
+   "src": "joueur:Lougaro",
+   "rel": "VU_PRES_DE",
+   "dst": "lieu:campfire",
+   "weight": 0.487,
+   "count": 2,
+   "first_t": 1796903807.885,
+   "manche": null,
+   "preuves": [
+    {
+     "n": 14,
+     "t": 1796903807.885,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    },
+    {
+     "n": 66,
+     "t": 1796903809.135,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    }
+   ],
+   "last_t": 1796903809.135,
+   "distance_m": 4.8
+  },
+  {
+   "src": "joueur:Syntax Terror",
+   "rel": "VU_PRES_DE",
+   "dst": "lieu:Maison nº 4",
+   "weight": 0.487,
+   "count": 2,
+   "first_t": 1796903808.832,
+   "manche": null,
+   "preuves": [
+    {
+     "n": 43,
+     "t": 1796903808.832,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    },
+    {
+     "n": 60,
+     "t": 1796903809.035,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    }
+   ],
+   "last_t": 1796903809.035,
+   "distance_m": 11.7
+  },
+  {
+   "src": "joueur:Team S-bull",
+   "rel": "VU_PRES_DE",
+   "dst": "lieu:campfire",
+   "weight": 0.283,
+   "count": 1,
+   "first_t": 1796903809.449,
+   "manche": null,
+   "preuves": [
+    {
+     "n": 87,
+     "t": 1796903809.449,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    }
+   ],
+   "last_t": 1796903809.449,
+   "distance_m": 4.8
+  },
+  {
+   "src": "joueur:Cédric",
+   "rel": "VU_PRES_DE",
+   "dst": "lieu:board",
+   "weight": 0.283,
+   "count": 1,
+   "first_t": 1796903809.449,
+   "manche": null,
+   "preuves": [
+    {
+     "n": 87,
+     "t": 1796903809.449,
+     "regle": "vision",
+     "jour": 268,
+     "heure": "08:09"
+    }
+   ],
+   "last_t": 1796903809.449,
+   "distance_m": 3.8
+  },
+  {
+   "src": "joueur:Prune Request",
+   "rel": "SOUPCONNE_ETRE",
+   "dst": "role:loup",
+   "weight": 0.25,
+   "manche": null,
+   "count": 0,
+   "preuves": []
+  },
+  {
+   "src": "joueur:Dat'Accessibles",
+   "rel": "SOUPCONNE_ETRE",
+   "dst": "role:loup",
+   "weight": 0.25,
+   "manche": null,
+   "count": 0,
+   "preuves": []
+  },
+  {
+   "src": "joueur:Cédric",
+   "rel": "SOUPCONNE_ETRE",
+   "dst": "role:loup",
+   "weight": 0.25,
+   "manche": null,
+   "count": 0,
+   "preuves": []
+  },
+  {
+   "src": "joueur:Chalam aley kouil**",
+   "rel": "SOUPCONNE_ETRE",
+   "dst": "role:loup",
+   "weight": 0.25,
+   "manche": null,
+   "count": 0,
+   "preuves": []
+  },
+  {
+   "src": "joueur:IA pas le temps",
+   "rel": "SOUPCONNE_ETRE",
+   "dst": "role:loup",
+   "weight": 0.25,
+   "manche": null,
+   "count": 0,
+   "preuves": []
+  },
+  {
+   "src": "joueur:Syntax Terror",
+   "rel": "SOUPCONNE_ETRE",
+   "dst": "role:loup",
+   "weight": 0.25,
+   "manche": null,
+   "count": 0,
+   "preuves": []
+  },
+  {
+   "src": "joueur:Claire",
+   "rel": "SOUPCONNE_ETRE",
+   "dst": "role:loup",
+   "weight": 0.25,
+   "manche": null,
+   "count": 0,
+   "preuves": []
+  },
+  {
+   "src": "joueur:C'est illégale",
+   "rel": "SOUPCONNE_ETRE",
+   "dst": "role:loup",
+   "weight": 0.25,
+   "manche": null,
+   "count": 0,
+   "preuves": []
+  },
+  {
+   "src": "joueur:Lougaro",
+   "rel": "SOUPCONNE_ETRE",
+   "dst": "role:loup",
+   "weight": 0.25,
+   "manche": null,
+   "count": 0,
+   "preuves": []
+  },
+  {
+   "src": "joueur:Team S-bull",
+   "rel": "SOUPCONNE_ETRE",
+   "dst": "role:loup",
+   "weight": 0.25,
+   "manche": null,
+   "count": 0,
+   "preuves": []
+  }
+ ],
+ "archives": 0
+}
