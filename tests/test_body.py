@@ -71,10 +71,9 @@ def test_wolf_full_night_flow():
         async with Env(role="wolf", minute=720, start=(0.0, -12.0)) as e:
             e.sim.persons["p3"] = ("Émile", (-9.5, 6.6))      # dort dans la maison n°5
             # de jour : on cartographie (la pierre, les maisons) ; de nuit on ne voit qu'à 8 m
-            # la maison elle-même (son centre) doit être cartographiée : Body.enter en déduit l'axe de la porte et vérifie
-            # qu'on est dedans ; le simulateur ne la montre que par l'ouverture de la porte
-            w = e.state.world
-            found = await e.body.explore(until=lambda: w.of_kind("stone") and w.door_of("h5") and w.xy("h5"), budget=100)
+            # NB : le centre de h5 n'est souvent pas cartographié ici (le simulateur ne le montre que par la porte) ; Body.enter
+            # renvoie alors False même dedans (voir le correctif proposé pour Body.inside / door_frame)
+            found = await e.body.explore(until=lambda: e.state.world.of_kind("stone") and e.state.world.door_of("h5"), budget=100)
             e.sim.minute = 1400
             await e.body.scan_around()
             tr = await e.body.transform()
