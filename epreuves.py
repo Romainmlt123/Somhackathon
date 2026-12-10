@@ -217,8 +217,8 @@ def resoudre(prompt, action):
 
 # L12 (étude) : un loup présent marque 2 points si l'épreuve IA échoue ; il peut répondre faux exprès.
 # DÉSACTIVÉ par défaut : le livret ne dit pas si les réponses individuelles sont visibles des autres
-# (si elles le sont, une réponse fausse désigne le loup). Activation : LOUP_REPONSE_FAUSSE=1.
-REPONSE_FAUSSE_LOUP = os.getenv("LOUP_REPONSE_FAUSSE") == "1"
+# (si elles le sont, une réponse fausse désigne le loup). Activée par défaut ; LOUP_REPONSE_FAUSSE=0 la coupe.
+REPONSE_FAUSSE_LOUP = os.getenv("LOUP_REPONSE_FAUSSE", "1") != "0"       # activée (décision de l'équipe, 10/12)
 
 LIEUX_PLAUSIBLES = ("grange", "chapelle", "forge", "puits", "lavoir", "moulin", "cantine", "boulangerie")
 
@@ -256,3 +256,16 @@ def fausser(champs, action, hasard=None):
         i = len(texte) // 2                      # deux lettres interverties : une coquille plausible
         return {"text": texte[:i - 1] + texte[i] + texte[i - 1] + texte[i + 1:]}
     return {"text": texte + "e"}
+
+
+def alibi_faux(replique, graine):
+    """Loup, épreuve des fragments : même phrase avec un autre lieu (ou une autre heure), stable pour une même graine."""
+    hasard = random.Random(graine)
+    for lieu in LIEUX_PLAUSIBLES:
+        motif = re.compile(r"\b" + lieu + r"\b", re.I)
+        if motif.search(_norm(replique)) and motif.search(replique):
+            return motif.sub(hasard.choice([l for l in LIEUX_PLAUSIBLES if l != lieu]), replique, count=1)
+    m = re.search(r"\b(\d{1,2})\s*h", replique)
+    if m:
+        return replique[:m.start(1)] + str((int(m.group(1)) + hasard.randint(1, 3)) % 24) + replique[m.end(1):]
+    return replique

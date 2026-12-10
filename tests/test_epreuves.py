@@ -221,8 +221,8 @@ def test_reconnaissance_actualite_et_valeur_seule():
 
 # ---------------------------------------------------------------------- loup : réponse fausse (L12)
 
-def test_reponse_fausse_du_loup_desactivee_par_defaut_et_plausible():
-    assert epreuves.REPONSE_FAUSSE_LOUP is False
+def test_reponse_fausse_du_loup_activee_par_defaut_et_plausible():
+    assert epreuves.REPONSE_FAUSSE_LOUP is True        # décision de l'équipe du 10/12
     h = random.Random(1)
     assert epreuves.fausser({"text": "445"}, TEXTE, h)["text"] not in ("445", "")
     f = epreuves.fausser({"text": "LOUTRE-935"}, TEXTE, h)["text"]

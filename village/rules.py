@@ -464,7 +464,7 @@ class Rules:
             kw = doute                     # fragments : le suspect le moins innocenté, faute d'avis du modèle
         if kw is None:
             kw = {"text": "0"} if fmt == "text" else ({"choice_id": act["choices"][0]["choice_id"]} if act.get("choices") else {})
-        # L12 : réponse fausse du loup, désactivée par défaut (epreuves.REPONSE_FAUSSE_LOUP).
+        # L12 : réponse fausse du loup, activée par défaut (epreuves.REPONSE_FAUSSE_LOUP, LOUP_REPONSE_FAUSSE=0 pour couper).
         if epreuves.REPONSE_FAUSSE_LOUP and moteur.role_de(self.st.role) == "loup":
             vraie, kw = kw, epreuves.fausser(kw, act)
             journal.why("epreuve_loup_fausse", vraie=vraie, envoyee=kw, regle="L12", request_id=rq["request_id"])
@@ -557,10 +557,13 @@ class Rules:
             return True
         victim = await self.find_victim()
         if victim:
+            nom_victime = (st.visible.get(victim) or {}).get("name")
             r = await b.attack(victim)
             log.info("LOUP attaque %s -> %s", victim, r.get("ok") or r.get("code"))
             if r.get("ok"):
                 self.br.note("J'ai attaqué un villageois cette nuit.")
+                if nom_victime:
+                    self.br.moteur.a_tue(nom_victime)          # L5 : son nom reste tu jusqu'à l'annonce du maître du jeu
                 await st.wait_change(0.4)
                 if st.form != "wolf":                          # tuer dans une maison met fin à la chasse de la nuit
                     self.wolf_done = True

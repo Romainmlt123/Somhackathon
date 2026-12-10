@@ -387,6 +387,31 @@ class Brain:
         if self.st.minute is not None:
             self.graphe.minute = int(self.st.minute) % 1440
 
+    def alibi_fragments(self, m):
+        """Épreuve des fragments : partage notre alibi une fois le matin et une fois sur le lieu de l'épreuve."""
+        if m is None or not 8 * 60 <= m < 17 * 60:
+            return None
+        try:
+            import memoire_epreuves
+            replique = memoire_epreuves.replique_alibi(memoire_epreuves.carnet_pour(self.data_dir, self.graphe))
+        except Exception as e:                       # un carnet illisible ne doit jamais bloquer la parole
+            log.info("alibi des fragments indisponible : %r", e)
+            return None
+        if not replique:
+            return None
+        jour = (self.st.round or {}).get('round_id'), (self.st.round or {}).get('day')
+        moment = 'epreuve' if 'challenge' in self.st.zones else 'matin'
+        dits = getattr(self, '_alibis_dits', set())
+        self._alibis_dits = dits
+        if (jour, moment) in dits:
+            return None
+        dits.add((jour, moment))
+        if moteur.role_de(self.st.role) == 'loup':  # décision de l'équipe : le loup donne un faux alibi, le même toute la journée
+            import epreuves
+            replique = epreuves.alibi_faux(replique, graine=str(jour))
+        return moteur.nettoyer(replique, self.moteur.secrets, self.st.role, self.rules.meute,
+                               victimes_secretes=self.moteur.victimes_secretes)
+
     def parole_moteur(self):
         """Parole décidée par les règles (réponse, fait observé, annonce de la Voyante), ou None."""
         if time.time() - self.last_say <= 2.2 or self.st.posture == 'sleeping':
@@ -397,6 +422,9 @@ class Brain:
         m, nom, role = self.st.minute, self.st.me.get('name'), self.st.role
         if m is None:
             return None
+        alibi = self.alibi_fragments(m)
+        if alibi:
+            return alibi
         if 'council' in self.st.zones and moteur.CONSEIL <= m < moteur.VOTE_FIN:
             return self.moteur.au_conseil(nom, role)
         if 'challenge' in self.st.zones:
@@ -614,11 +642,13 @@ class Brain:
                     say = ""
                 if say:        # compétence « parler » : une réplique de random_sentences.md s'ajoute si elle tient dans les 240 caractères
                     say, ajout = parler.habiller(say, accepte=lambda p: moteur.nettoyer(
-                        p, self.moteur.secrets, self.st.role, self.rules.meute) is not None)
+                        p, self.moteur.secrets, self.st.role, self.rules.meute,
+                        victimes_secretes=self.moteur.victimes_secretes) is not None)
                     if ajout:
                         journal.why("phrase_aleatoire", ajout=ajout)
                 # C5, C7, L4 : 240 caractères, jamais le jeton, aucun mot qui trahit un loup.
-                filtre = moteur.nettoyer(say, self.moteur.secrets, self.st.role, self.rules.meute) if say else None
+                filtre = moteur.nettoyer(say, self.moteur.secrets, self.st.role, self.rules.meute,
+                        victimes_secretes=self.moteur.victimes_secretes) if say else None
                 if say and filtre is None:
                     journal.why("silence", regle=regle or "L4", brouillon=say[:80])
                 say = filtre or ""
