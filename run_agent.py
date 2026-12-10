@@ -1,5 +1,8 @@
 """Agent autonome piloté par un modèle. Lancer :
-    .venv/bin/python run_agent.py [--model MODELE] [--max-appels 300] [--persona data/persona.txt]
+    .venv/bin/python run_agent.py [--model-courant MODELE] [--model-fort MODELE|aucun] [--budget-manche 0.30]
+                                  [--max-appels 1500] [--persona data/persona.txt]
+Modèle courant (openai/gpt-6-luna) : boucle de routine. Modèle fort (google/gemini-4-argon) : paroles et stratégie.
+Budget en dollars par manche : modèle fort épuisé -> modèle courant ; tout épuisé -> règles locales seules.
 Logs : logs/agent-*.jsonl (chaque décision : contexte, réponse brute, action, résultat, coût), logs/agent-*.log, logs/agent-*.raw.jsonl (réseau).
 Mémoire : data/memory.json — Carte : data/village_map.json."""
 import argparse
@@ -18,7 +21,7 @@ from graphe import Graphe
 
 from village.body import Body
 from village.brain import Brain
-from village.llm import LLM
+from village.llm import LLM, MODELE_FORT
 from village.net import Fatal, Session
 from village.state import GameState
 from village.worldmap import WorldMap
@@ -47,8 +50,13 @@ async def observabilite(st, graphe):
 
 async def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--model")
-    p.add_argument("--max-appels", type=int, default=300)
+    p.add_argument("--model-courant", "--model", dest="model_courant",
+                   help="modèle bon marché de la boucle de routine (défaut : MODEL du .env, sinon openai/gpt-6-luna)")
+    p.add_argument("--model-fort", default=MODELE_FORT,
+                   help="modèle des paroles et de la stratégie ; « aucun » : tout passe par le modèle courant")
+    p.add_argument("--budget-manche", type=float, default=0.30,
+                   help="dollars par manche, coût réel des deux modèles (0 : règles locales seules)")
+    p.add_argument("--max-appels", type=int, default=1500, help="garde-fou global : appels au modèle sur tout le lancement")
     p.add_argument("--persona", default=str(ROOT / "data" / "persona.txt"))
     p.add_argument("--url", help="URL WebSocket (défaut : GAME_WS_URL du .env)")
     a = p.parse_args()
@@ -61,17 +69,22 @@ async def main():
     logging.info("Obstacles fixes pré-chargés : %d cases", st.grid.charger(ROOT / "data" / "obstacles.json"))
     raw = open(ROOT / "logs" / f"agent-{ts}.raw.jsonl", "w", buffering=1)
     s = Session(a.url or os.environ["GAME_WS_URL"], os.environ["TEAM_TOKEN"], "brain-1", st, log=raw)
-    body, llm = Body(s), LLM(a.model)
+    body, llm = Body(s), LLM(a.model_courant)
+    fort = None if a.model_fort.lower() in ("aucun", "none", "", llm.model) else LLM(a.model_fort)
     graphe = Graphe()                       # un seul graphe : lu par le cerveau, écrit à côté du journal
     journal.subscribe(graphe.observe)
-    brain = Brain(s, body, llm, Path(a.persona).read_text().strip(), ROOT / "data", ROOT / "logs", a.max_appels, graphe=graphe)
+    brain = Brain(s, body, llm, Path(a.persona).read_text().strip(), ROOT / "data", ROOT / "logs", a.max_appels, graphe=graphe,
+                  llm_fort=fort, budget_manche=a.budget_manche)
+    if brain.lecons:
+        logging.info("Leçons chargées (data/lecons.md) : %d caractères", len(brain.lecons))
 
     async def saver():
         while True:
             await asyncio.sleep(5)
             st.world.advance()
             st.world.save(force=st.world.fixed)
-    journal.session("start", agent_version="brain-1", model=llm.model, trace=str(journal.path()))
+    journal.session("start", agent_version="brain-1", model=llm.model, model_fort=brain.llm_fort.model,
+                    budget_manche=a.budget_manche, max_appels=a.max_appels, trace=str(journal.path()))
     print("Journal :", journal.path(), flush=True)
     tasks = [asyncio.create_task(c) for c in (s.run(), brain.run(), saver(), observabilite(st, graphe))]
     try:
@@ -83,6 +96,8 @@ async def main():
     finally:
         await body.stop()
         st.world.save(force=st.world.fixed)
-        logging.info("Appels modèle: %d, coût: %.5f $, jetons: %d in / %d out", llm.calls, llm.cost, llm.tokens_in, llm.tokens_out)
+        for m in brain.modeles():
+            logging.info("Modèle %s : %d appels (%d illisibles), coût %.5f $, jetons %d in / %d out",
+                         m.model, m.calls, m.illisibles, m.cost, m.tokens_in, m.tokens_out)
 
 asyncio.run(main())

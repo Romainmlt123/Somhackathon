@@ -28,8 +28,15 @@ def sha256_pow(prefix, zeros, limit=20_000_000):
     raise ValueError("pas de nonce")
 
 
+# Les arguments viennent du modèle : sans borne, primes_sum_upto(10**9) alloue plusieurs Go (OOM, qui tue la VM sous WSL).
+LIMITE_CRIBLE = 50_000_000          # même borne que epreuves.somme_premiers
+LIMITE_SAC = 200_000                # états du sac à dos
+
+
 def _primes_upto(n):
     n = int(n)
+    if n > LIMITE_CRIBLE:
+        raise ValueError(f"borne trop grande : {n} > {LIMITE_CRIBLE}")
     if n < 2:
         return []
     sieve = bytearray([1]) * (n + 1)
@@ -65,6 +72,8 @@ def knapsack(items, budget):
             c = cost + price
             if c <= budget and (c not in best or best[c][0] < val + portions):
                 best[c] = (val + portions, ids + [ident])
+        if len(best) > LIMITE_SAC:
+            raise ValueError("sac à dos trop grand")
     return max(best.values(), key=lambda t: t[0])[1]
 
 

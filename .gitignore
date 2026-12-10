@@ -9,3 +9,6 @@ venv/
 graphify-out/
 logs/
 .pytest_cache/
+# Mémoires archivées par manche : paroles des autres joueurs (comme traces/)
+data/archives/
+.claude/worktrees/
