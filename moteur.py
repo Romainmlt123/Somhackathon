@@ -46,7 +46,7 @@ PERSONNALITE = (
 # L4 : ce qu'un loup ne dit jamais, parce qu'un villageois ne peut pas le savoir.
 MOTS_INTERDITS_LOUP = (
     "la pierre", "clairiere", "transform", "meute", "chasse", "j'ai tue", "on a tue",
-    "nous avons tue", "mon partenaire", "ma partenaire", "nous les loups", "notre victime",
+    "nous avons tue", "crocs", "pleine lune", "la lune", "hurl", "affame", "j'ai faim", "mon partenaire", "ma partenaire", "nous les loups", "notre victime",
 )
 
 # V5 : une accusation qui cite un de ces marqueurs s'appuie sur un fait.
@@ -71,32 +71,34 @@ LIEUX_DITS = {
 # C6 : tournures de réponse quand on nous interpelle. {o} : l'orateur ; {f} : un fait observé (« J'ai vu … »)
 # avec sa première lettre en minuscule ; {F} : le même fait tel quel.
 TOURNURES_AVEC_FAIT = (
-    "{F}",
-    "{o}, {f}",
-    "Ce que je sais, {o} : {f}",
-    "Pour te répondre, {o} : {f} Et toi, qu'as-tu vu ?",
-    "{F} Je n'ai rien d'autre de solide pour l'instant.",
-    "Voilà mon fait, {o} : {f} Qu'en penses-tu ?",
-    "{F} Dis-moi ce que tu as vu toi-même, {o}.",
+    "{F} Mon village est petit, ma mémoire aussi, mais ça, je m'en souviens.",
+    "{o}, {f} Je note tout, c'est mon seul talent.",
+    "Ce que je sais, {o} : {f} Le reste, je le laisse aux poules.",
+    "Pour te répondre, {o} : {f} Et toi, qu'as-tu vu ? Pas ton reflet dans le puits, hein.",
+    "{F} C'est maigre comme potage, mais c'est du vrai.",
+    "Voilà mon fait, {o}, tout frais du matin : {f} Qu'en penses-tu ?",
+    "{F} Dis-moi ce que tu as vu toi-même, {o}, je promets de ne pas rire. Beaucoup.",
+    "Tu veux du concret, {o} ? {F} Servi sans sauce.",
 )
 TOURNURES_SANS_FAIT = (
-    "{o}, je n'ai rien vu de précis. Et toi, qu'as-tu vu ?",
-    "Je préfère ne pas inventer, {o}. Qu'as-tu observé de ton côté ?",
-    "Pas de fait solide de mon côté, {o}. Tu as quelque chose à partager ?",
-    "{o}, je reste prudent tant que je n'ai pas de fait. Dis-moi ce que tu as vu.",
-    "Je ne vote pas sans fait, {o}. Qu'as-tu vu, toi ?",
+    "{o}, je n'ai rien vu de précis, et je ne vais pas inventer pour faire joli. Et toi, qu'as-tu vu ?",
+    "Je préfère ne pas inventer, {o}. Mon imagination est pire que mes yeux. Qu'as-tu observé ?",
+    "Pas un fait solide de mon côté, {o}, juste des courants d'air. Tu as mieux à partager ?",
+    "{o}, sans fait je reste muet comme une carpe. Dis-moi ce que tu as vu.",
+    "Je ne vote pas sans fait, {o}, même pour te faire plaisir. Qu'as-tu vu, toi ?",
+    "Mes souvenirs sont au repos, {o}. Les tiens ont l'air plus en forme : qu'as-tu vu ?",
 )
 MEMOIRE_TOURNURES = 3   # on ne reprend pas une tournure parmi les dernières utilisées
 
 # L5 : l'alibi de nuit du loup, banal et identique d'un jour à l'autre.
-ALIBI_NUIT = "Cette nuit, j'étais chez moi, couché."
+ALIBI_NUIT = "Cette nuit, j'étais chez moi, couché. Passionnant, je sais."
 QUESTION_NUIT = re.compile(r"\b(cette nuit|la nuit derniere|hier soir|cette nuit-la|pendant la nuit|de nuit)\b")
 
 # V6 : un habitant qui compare notre alibi à celui d'un autre ; chaque habitant reçoit pourtant un alibi différent.
 COMPARE_ALIBI = re.compile(r"\balibis?\b.*\b(correction|corrige|corrig|compar|different|pas le meme|ne correspond|"
                            r"ne colle|incoherent|identique|pareil|hier)")
 DEFENSE_ALIBI = ("{o}, chaque habitant reçoit l'alibi d'un innocent différent : les autres détiennent les autres "
-                 "alibis (livret, « Les fragments de la nuit »). Comparer deux alibis ne prouve rien.")
+                 "alibis (livret, « Les fragments de la nuit »). Comparer deux alibis, c'est comparer des pommes et des poires.")
 
 
 def normaliser(texte):
@@ -519,7 +521,7 @@ class Moteur:
             cible = accusation_sans_fait(texte, noms)
             if cible and self._une_fois(("V5", jour, orateur)):
                 # On ne nomme pas l'accusé : la question s'adresse à l'accusateur, sans nous associer à l'accusation.
-                return self._filtrer(Parole(f"{orateur}, qu'as-tu vu toi-même ? Je ne vote pas sans fait.", "V5"), role)
+                return self._filtrer(Parole(f"{orateur}, qu'as-tu vu toi-même ? Je ne vote pas sans fait, pas même pour une part de tarte.", "V5"), role)
         return None
 
     # ---- prises de parole d'initiative
@@ -553,9 +555,9 @@ class Moteur:
         minute = self.g.minute
         if (minute is not None and minute >= VOTE_DEBUT and self.g.proba_loup(self.g.id_joueur(cible)) >= 0.5
                 and self._une_fois(("V2a", jour))):
-            return Parole(f"{phrase} Mon vote ira à {cible}, sauf preuve contraire.", "V2")
+            return Parole(f"{phrase} Mon vote ira à {cible}, sauf preuve contraire. Faites-moi changer d'avis, j'adore ça.", "V2")
         if self._une_fois(("V4", jour)):
-            return Parole(f"{phrase} Qui l'a vu aussi ?", "V4")
+            return Parole(f"{phrase} Qui l'a vu aussi ? Dites oui, j'ai besoin de compagnie.", "V4")
         return None
 
     def a_l_epreuve(self, moi, role):

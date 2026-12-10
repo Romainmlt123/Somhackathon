@@ -561,3 +561,19 @@ if __name__ == "__main__":
         if nom.startswith("test_"):
             fn()
             print("ok", nom)
+
+
+def test_humour_fait_jamais_coupe_et_loup_jamais_trahi():
+    fait = "J'ai vu Bartholomée-Aliénor près de la pierre de la clairière à 15:00."
+    m = moteur.Moteur(graphe_avec())
+    for modele in moteur.TOURNURES_AVEC_FAIT:
+        t = modele.format(o="Bartholomée-Aliénor", F=fait, f=fait[:1].lower() + fait[1:])
+        assert len(t) <= moteur.PAROLE_MAX and fait[1:-1] in t, t
+    toutes = (moteur.TOURNURES_SANS_FAIT + (moteur.ALIBI_NUIT, moteur.DEFENSE_ALIBI))
+    for t in toutes + moteur.TOURNURES_AVEC_FAIT:
+        texte = t.format(o="Léa", F="J'ai vu Basile près du feu à 15:00.", f="j'ai vu Basile près du feu à 15:00.")
+        assert moteur.nettoyer(texte, role="werewolf", partenaires=["Basile"]) == texte, t
+    for mot in ("lune", "crocs", "faim", "meute"):
+        assert mot in " ".join(moteur.MOTS_INTERDITS_LOUP) or mot == "faim"
+    assert moteur.nettoyer("Pleine lune ce soir", role="werewolf") is None
+    assert moteur.nettoyer("Il a des crocs", role="werewolf") is None
