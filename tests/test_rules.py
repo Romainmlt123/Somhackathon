@@ -55,6 +55,8 @@ def test_wolf_night_transform_enter_attack():
         async with Env(preload=True, role="wolf", minute=1340, start=(0.0, -12.0)) as e:
             e.sim.persons["p3"] = ("Émile", (13.8, 8.6))              # dort dans la maison n°4
             e.sim.person_posture["p3"] = "sleeping"
+            for k in ("p1", "p2"):                                     # personne dehors : la seule proie est dans une maison
+                e.sim.persons.pop(k)
             br, llm = make_brain(e)
             t = asyncio.create_task(br.run())
             ok = await until(lambda: e.sim.kills, 140)

@@ -71,14 +71,23 @@ def test_wolf_full_night_flow():
         async with Env(role="wolf", minute=720, start=(0.0, -12.0)) as e:
             e.sim.persons["p3"] = ("Émile", (-9.5, 6.6))      # dort dans la maison n°5
             # de jour : on cartographie (la pierre, les maisons) ; de nuit on ne voit qu'à 8 m
-            found = await e.body.explore(until=lambda: e.state.world.of_kind("stone") and e.state.world.door_of("h5"), budget=100)
+            # la maison elle-même (son centre) doit être cartographiée : Body.enter en déduit l'axe de la porte et vérifie
+            # qu'on est dedans ; le simulateur ne la montre que par l'ouverture de la porte
+            w = e.state.world
+            found = await e.body.explore(until=lambda: w.of_kind("stone") and w.door_of("h5") and w.xy("h5"), budget=100)
             e.sim.minute = 1400
             await e.body.scan_around()
             tr = await e.body.transform()
             form_after = e.sim.form
             inside = await e.body.enter("h5")
-            await e.body.scan_around()
-            ref = next((r for r, v in e.state.visible.items() if v["kind"] == "person" and v["name"] == "Émile"), None)
+            # tour d'horizon arrêté dès qu'Émile est en vue : après un tour complet il peut être ressorti du cône (±60°)
+            vu = lambda: next((r for r, v in e.state.visible.items() if v["kind"] == "person" and v["name"] == "Émile"), None)
+            for _ in range(6):
+                if vu():
+                    break
+                await e.body.turn(60)
+                await e.state.wait_change(0.2)
+            ref = vu()
             res = await e.body.attack(ref) if ref else None
             return found, tr, form_after, inside, ref, res, e.sim.kills, e.sim.form
     found, tr, form_after, inside, ref, res, kills, form = run(go(), timeout=150)

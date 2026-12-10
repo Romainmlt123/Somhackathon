@@ -8,6 +8,7 @@ import asyncio
 import json
 import math
 import time
+from pathlib import Path
 
 from websockets.asyncio.server import serve
 
@@ -68,6 +69,83 @@ class House:
                 self.segs.append((ax, ay, bx, by))
         self.bed = (cx - 0.6, cy + 0.6)
 
+    def contains(self, x, y):
+        return abs(x - self.cx) < self.HALF and abs(y - self.cy) < self.HALF
+
+
+class Batiment:
+    """Bâtiment rectangulaire orienté (maison, chapelle, cantine) construit depuis la carte : centre, porte mesurée.
+    La façade porte une ouverture de 2 × `ouverture` m centrée sur la porte ; `facade` est la distance du centre à la
+    façade, `fond` celle du mur du fond, `demi` la demi-largeur (murs latéraux)."""
+
+    def __init__(self, ref, centre, porte, facade, fond, demi, ouverture=0.55, lit=None, n=None):
+        self.ref, self.n = ref, n
+        self.cx, self.cy = centre
+        self.door = porte
+        L = math.hypot(porte[0] - centre[0], porte[1] - centre[1]) or 1.0
+        self.u = ((porte[0] - centre[0]) / L, (porte[1] - centre[1]) / L)      # vers la porte
+        self.v = (self.u[1], -self.u[0])                                          # à droite en regardant la porte
+        self.facade, self.fond, self.demi = facade, fond, demi
+
+        def pt(a, b):
+            return (self.cx + self.u[0] * a + self.v[0] * b, self.cy + self.u[1] * a + self.v[1] * b)
+        # projection de la porte sur l'axe latéral : l'ouverture est centrée sur la porte mesurée
+        dv = (porte[0] - self.cx) * self.v[0] + (porte[1] - self.cy) * self.v[1]
+        coins = [pt(facade, -demi), pt(facade, dv - ouverture), pt(facade, dv + ouverture), pt(facade, demi),
+                 pt(-fond, demi), pt(-fond, -demi)]
+        self.segs = [(*coins[0], *coins[1]), (*coins[2], *coins[3]), (*coins[3], *coins[4]),
+                     (*coins[4], *coins[5]), (*coins[5], *coins[0])]
+        self.bed = lit
+
+    def contains(self, x, y):
+        dx, dy = x - self.cx, y - self.cy
+        a, b = dx * self.u[0] + dy * self.u[1], dx * self.v[0] + dy * self.v[1]
+        return -self.fond < a < self.facade and abs(b) < self.demi
+
+
+# Construction du monde depuis data/village_map.json.
+# Géométrie mesurée des maisons : façade (côté porte) à 1,87 m du centre, autres murs à 2,04 m, porte d'environ 1,1 m.
+MAISON = {"facade": 1.87, "fond": 2.04, "demi": 2.04, "ouverture": 0.55}
+# Chapelle et cantine approximées d'après le plan (toits de 7,5 × 11 m et 9,6 × 7,5 m) et les portes mesurées.
+GRANDS = {"chapel": {"nom": "Chapelle", "fond": 5.6, "demi": 3.6, "ouverture": 0.8},
+          "canteen": {"nom": "Cantine", "fond": 3.6, "demi": 4.6, "ouverture": 0.8}}
+# Plan des organisateurs (Régles/carte village.png) : pixel de repères connus, pour recaler le plan sur la carte.
+PIXELS = {"campfire": (1205, 618), "chapel": (1003, 228), "canteen": (1407, 236), "board": (1128, 727),
+          "h1": (987, 432), "h2": (1424, 432), "h3": (970, 557), "h4": (1440, 557), "h5": (996, 683),
+          "h6": (1414, 683), "h7": (977, 809), "h8": (1433, 807), "h9": (987, 940), "h10": (1096, 920),
+          "h11": (1205, 948), "h12": (1314, 928), "h13": (1424, 942)}
+# Clairière de la meute (point 5 du plan), en pixels du plan : haies de 1,2 à 1,5 m d'épaisseur, ouverture sud de
+# 2,7 m, une haie basse au sud de la pierre, et cinq bancs en arc au nord de la pierre (obstacles sans référence).
+HAIES_PX = [(1099, 129, 1117, 336), (1283, 129, 1300, 336), (1099, 129, 1300, 153),
+            (1099, 316, 1178, 336), (1220, 316, 1300, 336), (1158, 285, 1240, 296)]
+BANCS_CLAIRIERE_PX = [(1175, 204), (1193, 196), (1224, 204), (1162, 225), (1238, 225)]
+PIERRE_PX = (1205, 232)
+
+
+def recalage(landmarks):
+    """Transformation affine pixel du plan -> carte de l'équipe (moindres carrés sur les repères communs)."""
+    communs = [k for k in PIXELS if k in landmarks]
+    if len(communs) < 3:
+        return None
+    # moindres carrés à la main (pas de numpy dans les dépendances des tests) : x = a*px + b*py + c
+    rows = [(PIXELS[k][0], PIXELS[k][1], 1.0) for k in communs]
+
+    def resout(vals):
+        ata = [[sum(r[i] * r[j] for r in rows) for j in range(3)] for i in range(3)]
+        atb = [sum(r[i] * v for r, v in zip(rows, vals)) for i in range(3)]
+        m = [ata[i] + [atb[i]] for i in range(3)]
+        for i in range(3):                                   # élimination de Gauss avec pivot partiel
+            p = max(range(i, 3), key=lambda k: abs(m[k][i]))
+            m[i], m[p] = m[p], m[i]
+            for k in range(3):
+                if k != i:
+                    f = m[k][i] / m[i][i]
+                    m[k] = [a - f * b for a, b in zip(m[k], m[i])]
+        return [m[i][3] / m[i][i] for i in range(3)]
+    ax, bx, cx = resout([landmarks[k]["x"] for k in communs])
+    ay, by, cy = resout([landmarks[k]["y"] for k in communs])
+    return lambda px, py: (ax * px + bx * py + cx, ay * px + by * py + cy)
+
 
 class Sim:
     def __init__(self, role="villager", minute=1380, start=(0.0, -12.0), heading=0.0, cycle_ms=10 ** 9):
@@ -75,6 +153,11 @@ class Sim:
         self.static = {"campfire": (0.0, 0.0), "board": (4.0, -3.0), "stone": (0.0, 28.0), "canteen": (18.0, 14.0)}
         self.benches = {f"bench{i+1}": p for i, p in enumerate([(-3, -2), (3, 2.5), (-2.5, 3), (4, -0.5)])}
         self.persons = {"p1": ("Léa", (6.0, -11.0)), "p2": ("Basile", (-5.0, 18.0)), "p3": ("Émile", (-12.5, 6.8))}
+        self.buildings = []         # grands bâtiments sans lit (monde de la carte : chapelle, cantine)
+        self.walls_extra = []       # (segment, type de balayage) : haies de la clairière
+        self.props = []             # obstacles circulaires sans référence (x, y, rayon)
+        self.extra = []             # repères visibles en plus de `static` : (ref, kind, (x, y), champs)
+        self._fixes = None          # obstacles fixes, calculés une fois
         self.role, self.minute, self.cycle_ms = role, minute, cycle_ms   # cycle_ms énorme : horloge figée dans les tests
         self.x, self.y, self.heading = start[0], start[1], heading
         self.gait, self.bearing, self.posture, self.form = "stop", 0.0, "standing", "human"
@@ -100,13 +183,74 @@ class Sim:
         self.challenge_pt = (18.0, 14.0)
         self.person_posture = {}
 
+    # ---- monde construit depuis la carte de l'équipe
+    @classmethod
+    def depuis_carte(cls, chemin, pierre=None, **kw):
+        """Monde bâti sur data/village_map.json (même repère que la carte de l'agent) : 13 maisons avec porte et lit,
+        chapelle et cantine approximées, bancs, feu, panneau, et la pierre (réf. « stone ») à sa position connue, ou
+        estimée d'après le plan, dans la clairière close de haies ouverte au sud. `pierre` = (x, y) la déplace (pour
+        éprouver une estimation fausse). Lecture seule : le fichier n'est jamais réécrit."""
+        data = json.loads(Path(chemin).read_text(encoding="utf-8"))
+        lm, est = data["landmarks"], data.get("estimes", {})
+        feu = (lm["campfire"]["x"], lm["campfire"]["y"])
+        kw.setdefault("start", (feu[0], feu[1] - 6.0))        # au sud du feu, face au nord : feu et bancs en vue
+        sim = cls(**kw)
+        xy = lambda r: (lm[r]["x"], lm[r]["y"])
+        sim.houses = []
+        for ref in sorted((r for r, v in lm.items() if v["kind"] == "house"), key=lambda r: int(r[1:])):
+            n = int(ref[1:])
+            if f"d-{ref}" in lm:
+                sim.houses.append(Batiment(ref, xy(ref), xy(f"d-{ref}"), lit=xy(f"bed-{ref}") if f"bed-{ref}" in lm else None,
+                                           n=n, **MAISON))
+        for ref, g in GRANDS.items():
+            if ref in lm and f"d-{ref}" in lm:
+                b = Batiment(ref, xy(ref), xy(f"d-{ref}"), facade=math.dist(xy(ref), xy(f"d-{ref}")) + 0.02,
+                             fond=g["fond"], demi=g["demi"], ouverture=g["ouverture"])
+                sim.buildings.append(b)
+                sim.extra.append((ref, ref, xy(ref), {"name": lm[ref].get("name", g["nom"])}))
+                sim.extra.append((f"d-{ref}", "door", xy(f"d-{ref}"), {"of": ref}))
+        sim.benches = {r: xy(r) for r, v in lm.items() if v["kind"] == "bench"}
+        px = recalage(lm)
+        if pierre is None:
+            if "stone" in lm:
+                pierre = xy("stone")
+            elif "stone" in est:
+                pierre = (est["stone"]["x"], est["stone"]["y"])
+            elif px:
+                pierre = px(*PIERRE_PX)
+        sim.static = {"campfire": feu}
+        if "board" in lm:
+            sim.static["board"] = xy("board")
+            sim.props.append((*xy("board"), 0.3))
+        if pierre:
+            sim.static["stone"] = pierre
+        if px:                                                 # haies de la clairière : quatre côtés de chaque haie
+            for x0, y0, x1, y1 in HAIES_PX:
+                c = [px(x0, y0), px(x1, y0), px(x1, y1), px(x0, y1)]
+                sim.walls_extra += [((*c[i], *c[(i + 1) % 4]), "tree") for i in range(4)]
+            sim.props += [(*px(*p), 0.45) for p in BANCS_CLAIRIERE_PX]
+        sim.challenge_pt = xy("canteen") if "canteen" in lm else feu
+        # passants : sur la place, près du panneau, et une dormeuse dans la maison nº 3
+        sim.persons = {"p1": ("Léa", (feu[0] + 4.0, feu[1] - 4.0)), "p2": ("Basile", (feu[0] - 2.0, feu[1] + 9.0))}
+        if "bed-h3" in lm:
+            sim.persons["p3"] = ("Émile", xy("bed-h3"))
+        return sim
+
     # ---- géométrie
     def obstacles(self):
-        segs = [s for h in self.houses for s in h.segs]
+        if self._fixes is None:
+            segs = [s for h in self.houses + self.buildings for s in h.segs]
+            kinds = ["wall"] * len(segs)
+            segs += [s for s, _ in self.walls_extra]
+            kinds += [k for _, k in self.walls_extra]
+            self._fixes = (segs, kinds)
+        segs = self._fixes[0]
         circles = [(p[0], p[1], 0.55, "prop") for p in self.benches.values()]
-        circles.append((0.0, 0.0, 0.5, "prop"))
+        circles.append((*self.static["campfire"], 0.5, "prop"))
         circles += [(pos[0], pos[1], 0.3, "body") for _, pos in self.persons.values()]
-        circles.append((self.static["stone"][0], self.static["stone"][1], 0.6, "prop"))
+        if "stone" in self.static:
+            circles.append((self.static["stone"][0], self.static["stone"][1], 0.6, "prop"))
+        circles += [(x, y, r, "prop") for x, y, r in self.props]
         return segs, circles
 
     def collides(self, x, y):
@@ -120,11 +264,12 @@ class Sim:
         r = math.radians(self.heading + a_deg)
         dx, dy = math.sin(r), math.cos(r)
         segs, circles = self.obstacles()
+        kinds = self._fixes[1]
         best, kind = None, None
-        for s in segs:
+        for s, k in zip(segs, kinds):
             t = seg_ray(self.x, self.y, dx, dy, *s)
             if t is not None and (best is None or t < best):
-                best, kind = t, "wall"
+                best, kind = t, k
         for cx, cy, rad, k in circles:
             t = circle_ray(self.x, self.y, dx, dy, cx, cy, rad)
             if t is not None and (best is None or t < best):
@@ -155,11 +300,14 @@ class Sim:
         for h in self.houses:
             add(f"h{h.n}", "house", (h.cx, h.cy), name=f"Maison nº {h.n}")
             add(f"d-h{h.n}", "door", h.door, of=f"h{h.n}")
-            add(f"bed-h{h.n}", "bed", h.bed)
+            if h.bed:
+                add(f"bed-h{h.n}", "bed", h.bed)
         for ref, p in self.benches.items():
             add(ref, "bench", p)
         for ref, p in self.static.items():
             add(ref, ref, p)
+        for ref, kind, p, extra in self.extra:
+            add(ref, kind, p, **extra)
         for ref, (name, p) in self.persons.items():
             add(ref, "person", p, name=name, posture=self.person_posture.get(ref, "standing"), engaged=True)
         return out
@@ -187,10 +335,10 @@ class Sim:
     # ---- zones / état
     def zones(self):
         z = []
-        if math.hypot(self.x, self.y) < 6:
+        if math.dist((self.x, self.y), self.static["campfire"]) < 6:
             z.append("council")
         h = next(h for h in self.houses if h.n == self.home)
-        if abs(self.x - h.cx) < h.HALF and abs(self.y - h.cy) < h.HALF:
+        if h.contains(self.x, self.y):
             z.append("home")
         if math.hypot(self.x - self.challenge_pt[0], self.y - self.challenge_pt[1]) < 6:
             z.append("challenge")
@@ -312,7 +460,7 @@ class Sim:
                 return await self.refuse(cid, "attack", "action_unavailable")
             self.kills.append(ref)
             self.persons.pop(ref)
-            if any(abs(self.x - h.cx) < h.HALF and abs(self.y - h.cy) < h.HALF for h in self.houses):
+            if any(h.contains(self.x, self.y) for h in self.houses):
                 self.form = "human"      # elle tue dans une maison : sa chasse est finie
         elif a == "return_home":
             if self.return_at:
@@ -375,7 +523,7 @@ class Sim:
             if self.return_at and time.time() * 1000 >= self.return_at:
                 h = next(h for h in self.houses if h.n == self.home)
                 self.x, self.y = h.cx, h.cy               # le serveur pose l'habitant au centre de sa maison
-                bx, by = h.bed[0] - self.x, h.bed[1] - self.y
+                bx, by = (h.bed or h.door)[0] - self.x, (h.bed or h.door)[1] - self.y
                 self.heading = math.degrees(math.atan2(bx, by))
                 self.return_at = None
                 await self.send("self", self.self_msg())

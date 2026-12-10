@@ -1,6 +1,7 @@
 import asyncio
 import json
 import re
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -12,16 +13,40 @@ from village.state import GameState
 from village.worldmap import WorldMap
 
 
+DATA = Path(__file__).parent.parent / "data"
+
+
 class Env:
-    """Simulateur + agent connectés ; à utiliser avec `async with Env(...) as e`."""
-    def __init__(self, preload=False, **kw):
-        self.sim = Sim(**kw)
+    """Simulateur + agent connectés ; à utiliser avec `async with Env(...) as e`.
+
+    carte=True : comme run_agent.py, l'agent démarre avec la vraie carte (data/village_map.json) et la grille
+    pré-remplie (data/obstacles.json), et le simulateur bâtit son monde sur la même carte (Sim.depuis_carte). Les deux
+    fichiers sont copiés dans un dossier temporaire : WorldMap.save réécrit son fichier. La pose enregistrée est retirée
+    (l'agent doit se localiser sur ce qu'il voit) sauf pose_fichier=True."""
+    def __init__(self, preload=False, carte=False, pierre=None, pose_fichier=False, **kw):
+        self.carte = carte
+        if carte:
+            self.dir = Path(tempfile.mkdtemp(prefix="carte-"))
+            self.map_path, self.obstacles_path = self.dir / "village_map.json", self.dir / "obstacles.json"
+            shutil.copy(DATA / "village_map.json", self.map_path)
+            shutil.copy(DATA / "obstacles.json", self.obstacles_path)
+            if not pose_fichier:
+                data = json.loads(self.map_path.read_text(encoding="utf-8"))
+                data.pop("pose", None)
+                self.map_path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+            self.sim = Sim.depuis_carte(self.map_path, pierre=pierre, **kw)
+        else:
+            self.sim = Sim(**kw)
         self.preload = preload
-        self.start = kw.get("start", (0.0, -12.0))
+        self.start = (self.sim.x, self.sim.y)
 
     async def __aenter__(self):
         url = await self.sim.start()
-        self.state = GameState(WorldMap())
+        if self.carte:
+            self.state = GameState(WorldMap(self.map_path))
+            self.cases = self.state.grid.charger(self.obstacles_path)
+        else:
+            self.state = GameState(WorldMap())
         if self.preload:
             self.preload_map()
         self.session = Session(url, "t", "test", self.state)
@@ -49,6 +74,8 @@ class Env:
     async def __aexit__(self, *a):
         self.net.cancel()
         await self.sim.stop()
+        if self.carte:
+            shutil.rmtree(self.dir, ignore_errors=True)
 
 
 def run(coro, timeout=60):
